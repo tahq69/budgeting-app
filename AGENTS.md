@@ -36,6 +36,8 @@ apps/
       format.ts        money/date formatting in the UI language's locale (ru-RU / en-GB, EUR)
 packages/              shared code when there is some (pnpm workspace)
 docker/Dockerfile      one image: API + built UI on :8000
+deploy/home-assistant/ Home Assistant app template (config.yaml, Dockerfile, run.sh, DOCS.md)
+scripts/package_ha_app.py  `pnpm ha:package`: builds dist/ha-app/budget from the template + sources
 ```
 
 Root tooling: pnpm workspaces + Turborepo (`turbo.json`) run tasks across apps; a uv workspace
@@ -167,6 +169,22 @@ Always run `pnpm check` before you consider a change done.
 - When adding a bank: new module in `importers/` with `looks_like()` + `parse()`, register it
   in `importers/detect.py` (`BINARY_PARSERS` for .xls, sniffed by the OLE header), add a fake fixture and tests that check the balance reconciles.
 
+### Home Assistant, ingress and backups
+
+- The HA app is served through ingress under a per-install path prefix. The server reads it
+  from `X-Forwarded-Prefix` (else `X-Ingress-Path`), validates it, and rewrites
+  `<base href="/" />` in `index.html`; Vite builds with `base: './'`. So **the web app must use
+  relative URLs only**: `fetch('api/...')`, links `api/backups/...`, router basename from
+  `document.baseURI`. Never write a leading `/` in a URL or asset path.
+- `BUDGET_TRUSTED_CLIENT` (set to HA's ingress proxy `172.30.32.2` in the HA image) makes
+  `TrustedClientMiddleware` refuse every other client except localhost. HA must stay reachable
+  only on the home network (user decision): never add remote access, ports or auto sign-in.
+- The session secret falls back to a random `data/secret_key` created on first start.
+- Backups: `services/backup.py` (sqlite backup API → `data/backups/budget-YYYYMMDD-HHMMSS-<reason>.db`,
+  rotation, validation, restore with a `pre-restore` copy, then `alembic upgrade head`).
+  A background task makes one `auto` snapshot per day. HA's `backup_pre` runs
+  `budget backup --reason ha`, which also checkpoints the WAL.
+
 ## Frontend rules
 
 - **UI components come from shadcn/ui** (`apps/web/src/components/ui`, style new-york, base
@@ -229,5 +247,5 @@ Always run `pnpm check` before you consider a change done.
 
 1. Foundation ✅  2. Statement imports, rules, transfer matching ✅
 3. Debt payoff plans ✅ (snowball / avalanche / minimum-only, extra per month, payoff dates)
-4. Savings pots fed by transfer rules ✅; recurring payments ✅. Still to do: savings goals,
-   Home Assistant add-on packaging. Monthly category budgets are not wanted (user decision).
+4. Savings pots fed by transfer rules ✅; recurring payments ✅; Home Assistant app + backups ✅.
+   Still to do: savings goals. Monthly category budgets are not wanted (user decision).

@@ -8,6 +8,7 @@ import { Dashboard } from './pages/Dashboard'
 import { Debts } from './pages/Debts'
 import { Import } from './pages/Import'
 import { Login } from './pages/Login'
+import { BackupsSettings } from './pages/settings/Backups'
 import { CategoriesSettings } from './pages/settings/Categories'
 import { MembersSettings } from './pages/settings/Members'
 import { ProfileSettings } from './pages/settings/Profile'
@@ -54,6 +55,7 @@ function AppRoutes() {
           <Route path="categories" element={<CategoriesSettings />} />
           <Route path="members" element={<MembersSettings />} />
           <Route path="profile" element={<ProfileSettings me={me.data} />} />
+          <Route path="backups" element={<BackupsSettings />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

@@ -5,6 +5,7 @@ import pytest
 
 # Point the app at a throwaway database before it is imported.
 os.environ.setdefault("BUDGET_DATA_DIR", tempfile.mkdtemp(prefix="budget-test-"))
+os.environ["BUDGET_BACKUP_SCHEDULE"] = "false"  # tests take their backups explicitly
 
 from fastapi.testclient import TestClient  # noqa: E402
 

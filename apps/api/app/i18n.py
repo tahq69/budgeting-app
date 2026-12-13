@@ -39,6 +39,15 @@ MESSAGES: dict[str, dict[str, str]] = {
     "unknown_category": {"ru": "Неизвестная категория", "en": "Unknown category"},
     "pick_category": {"ru": "Выберите категорию", "en": "Pick a category"},
     "debt_not_found": {"ru": "Долг не найден", "en": "Debt not found"},
+    "backup_not_found": {"ru": "Резервная копия не найдена", "en": "Backup not found"},
+    "backup_invalid": {
+        "ru": "Это не резервная копия бюджета (нужен файл budget.db или копия из этого раздела).",
+        "en": "This is not a budget backup (use a budget.db file or a backup from this page).",
+    },
+    "forbidden_client": {
+        "ru": "Доступ только через Home Assistant.",
+        "en": "Access only through Home Assistant.",
+    },
     "schedule_empty": {
         "ru": (
             "В тексте не найдено ни одной строки графика (дата, остаток, основной долг, проценты)."

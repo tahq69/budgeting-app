@@ -34,5 +34,15 @@ def list_users() -> None:
             typer.echo(f"{user.id}\t{user.username}\t{user.display_name}")
 
 
+@app.command()
+def backup(reason: str = "manual") -> None:
+    """Take a database snapshot into <data dir>/backups (the HA app runs this before backups)."""
+    from app.services.backup import checkpoint, create_backup
+
+    info = create_backup(reason)
+    checkpoint()
+    typer.echo(f"Saved {info.name}")
+
+
 if __name__ == "__main__":
     app()

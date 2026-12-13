@@ -199,6 +199,10 @@
       "profile": {
         "title": "Profile",
         "description": "Your sign-in details and password."
+      },
+      "backups": {
+        "title": "Backups",
+        "description": "Copies of the database: automatically every day (the last 14 days and one per month for 12 months), before each Home Assistant backup, and by hand. Restore the database from here or move it to another computer."
       }
     },
     "addMember": "Add member",
@@ -397,5 +401,30 @@
     "unhide": "Show again",
     "name": "Name",
     "nameHint": "Empty: as in the statement (“{{name}}”)."
+  },
+  "backups": {
+    "listTitle": "Backups on this device",
+    "listHint": "Kept in the app's data folder (backups). Download one to keep a copy somewhere else.",
+    "create": "Back up now",
+    "created": "Backup created",
+    "none": "No backups yet.",
+    "when": "When",
+    "kind": "Type",
+    "size": "Size",
+    "download": "Download",
+    "restore": "Restore",
+    "reasons": {
+      "auto": "Daily",
+      "manual": "Manual",
+      "ha": "Before HA backup",
+      "pre-restore": "Before restore"
+    },
+    "restoreTitle": "Restore the database from {{when}}?",
+    "restoreFileTitle": "Restore the database from “{{name}}”?",
+    "restoreHint": "All current data is replaced with the backup. The current database is saved first as a “Before restore” backup, so this can be undone. You will need to sign in again.",
+    "restored": "Database restored. Reloading…",
+    "uploadTitle": "Restore from a file",
+    "uploadHint": "A budget.db file from another computer (e.g. from its data folder) or a backup downloaded here. This is how to move the budget from a PC to the Raspberry Pi.",
+    "chooseFile": "Choose file"
   }
 }

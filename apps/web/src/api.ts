@@ -103,7 +103,7 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`api${path}`, {
     method,
     credentials: 'same-origin',
     headers: {
@@ -272,7 +272,7 @@ export interface MonthSummary {
 
 /** Multipart upload (statement files). */
 export async function upload<T>(path: string, form: FormData): Promise<T> {
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`api${path}`, {
     method: 'POST',
     body: form,
     credentials: 'same-origin',
@@ -328,4 +328,11 @@ export interface RecurringReport {
   expected_cents: number
   paid_cents: number
   remaining_cents: number
+}
+
+export interface BackupInfo {
+  name: string
+  created_at: string
+  reason: 'auto' | 'manual' | 'ha' | 'pre-restore' | string
+  size_bytes: number
 }

@@ -14,7 +14,8 @@
     "check": "turbo run lint test build",
     "db:migrate": "pnpm --filter @budget/api db:migrate",
     "docker:build": "docker build -f docker/Dockerfile -t budget-app .",
-    "docker:up": "docker compose up -d --build"
+    "docker:up": "docker compose up -d --build",
+    "ha:package": "uv run python scripts/package_ha_app.py"
   },
   "devDependencies": {
     "turbo": "^2.11.14"

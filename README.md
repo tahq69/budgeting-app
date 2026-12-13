@@ -50,10 +50,39 @@ pnpm docker:up              # = docker compose up -d --build
 ```
 
 Open http://localhost:8000 (or `http://<this-pc-ip>:8000` from a phone on the same Wi-Fi).
-Back up by copying `./data/budget.db`.
 
 For a Raspberry Pi: `docker buildx build --platform linux/arm64 -f docker/Dockerfile -t budget-app .`
-Packaging as a Home Assistant add-on is planned for step 4.
+
+## Run inside Home Assistant (phone access at home)
+
+The app can run as a local Home Assistant app (formerly "add-on") and opens from the HA sidebar,
+in a browser or the HA phone app on the home Wi-Fi. It uses HA's ingress, so no extra port is
+opened and nothing becomes reachable from the internet. Everyone still signs in with the
+budget app's own login.
+
+1. Enable the Samba share (or SSH) app in Home Assistant so the `addons` folder is reachable.
+2. On the PC: `pnpm ha:package --to \\homeassistant.local\addons\budget`
+   (or run `pnpm ha:package` and copy `dist/ha-app/budget` into the `addons` share yourself).
+3. In HA: Settings → Apps → App store → ⋮ → Check for updates → "Local apps" → **Бюджет** →
+   Install → Start. Turn on "Show in sidebar".
+4. Open **Бюджет** from the sidebar and create the first user, or move your PC data over:
+   on the PC, Settings → Резервные копии → download a backup; in HA, the same page →
+   «Восстановить из файла».
+
+To update, run step 2 again (the version is a timestamp) and press Update in HA. The image is
+built on the HA machine, so the first install takes a few minutes on a Raspberry Pi.
+Template files: `deploy/home-assistant/` (`config.yaml`, `Dockerfile`, `run.sh`, `DOCS.md`).
+
+## Backups
+
+- The app takes a snapshot of the database once a day (`data/backups/`, kept: 14 daily and
+  12 monthly). Settings → Резервные копии lists them, makes one on demand, downloads them and
+  restores from a snapshot or an uploaded file (a safety copy is taken before every restore).
+- Inside Home Assistant the app's data is part of HA backups; HA asks the app to make a
+  consistent snapshot first (`budget backup --reason ha`).
+- From a shell: `budget backup` (or `docker compose exec budget budget backup`).
+- Turn the daily snapshots off with `BUDGET_BACKUP_SCHEDULE=false`; change retention with
+  `BUDGET_BACKUP_KEEP_DAILY` / `BUDGET_BACKUP_KEEP_MONTHLY`.
 
 Admin commands inside the container: `docker compose exec budget budget --help`
 (for example `budget reset-password igo`).
@@ -77,5 +106,5 @@ Tests use made-up data only.
 
 1. **Foundation** — data model, logins for the family, accounts, debts, Russian UI, Docker. ✅
 2. **Imports and crosschecks** — Swedbank CSV and Revolut CSV import, duplicate detection, category rules, and matching transfers between own accounts (Swedbank → Revolut top-ups, Krājrīks round-ups) so they are not counted as spending. ✅
-3. **Debt payoff** — link loan payments from statements (principal and interest) to debts, snowball vs avalanche plans, payoff dates.
-4. **Budgets, savings and phone access** — monthly category budgets, savings goals, Home Assistant add-on.
+3. **Debt payoff** — link loan payments from statements (principal and interest) to debts, snowball vs avalanche plans, payoff dates, bank schedule import. ✅
+4. **Savings and phone access** — savings pots ✅, recurring payments ✅, Home Assistant app + backups ✅, savings goals (next).
