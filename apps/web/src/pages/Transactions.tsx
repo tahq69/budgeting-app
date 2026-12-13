@@ -7,7 +7,6 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +15,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
-import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { cn } from '@/lib/utils'
 import { api, type Transaction, type TransactionPage } from '../api'
@@ -50,14 +48,17 @@ export function Transactions() {
     uncategorized: params.has('uncategorized'),
     q: params.get('q') ?? '',
   }
-  const set = (key: string, value: string | null) => {
+  const setMany = (updates: Record<string, string | null>) => {
     const next = new URLSearchParams(params)
-    if (value) next.set(key, value)
-    else next.delete(key)
-    if (key !== 'month' && !next.has('month')) next.set('month', monthParam)
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) next.set(key, value)
+      else next.delete(key)
+    }
+    if (!('month' in updates) && !next.has('month')) next.set('month', monthParam)
     setParams(next, { replace: true })
     setLimit(PAGE)
   }
+  const set = (key: string, value: string | null) => setMany({ [key]: value })
 
   const query = new URLSearchParams({ limit: String(limit), kind: filters.kind })
   if (filters.month) query.set('month', filters.month)
@@ -115,7 +116,12 @@ export function Transactions() {
         </div>
         <CategorySelect className="lg:w-48" categories={categories.data ?? []}
           value={filters.category_id ? Number(filters.category_id) : null}
-          onChange={(id) => set('category', id ? String(id) : null)} emptyLabel={t('tx.allCategories')} />
+          onChange={(id) => setMany({ category: id ? String(id) : null, uncategorized: null })}
+          emptyLabel={t('tx.allCategories')}
+          uncategorizedOption={{
+            selected: filters.uncategorized,
+            onSelect: () => setMany({ category: null, uncategorized: '1' }),
+          }} />
         <div className="lg:w-44">
           <NativeSelect className="w-full" value={filters.kind} onChange={(e) => set('kind', e.target.value)}>
             {KINDS.map((k) => <NativeSelectOption key={k} value={k}>{t(`tx.filter.${k}`)}</NativeSelectOption>)}
@@ -127,11 +133,6 @@ export function Transactions() {
             onKeyDown={(e) => e.key === 'Enter' && set('q', (e.target as HTMLInputElement).value)}
             onBlur={(e) => e.target.value !== filters.q && set('q', e.target.value)} />
         </InputGroup>
-        <div className="flex items-center gap-2">
-          <Checkbox id="uncat" checked={filters.uncategorized}
-            onCheckedChange={(v) => set('uncategorized', v === true ? '1' : null)} />
-          <Label htmlFor="uncat">{t('tx.onlyUncategorized')}</Label>
-        </div>
       </div>
 
       <ErrorAlert error={page.error} />

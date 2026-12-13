@@ -37,6 +37,7 @@ export function CategorySelect({
   className,
   emptyLabel,
   highlightEmpty,
+  uncategorizedOption,
   id,
 }: {
   categories: Category[]
@@ -47,6 +48,8 @@ export function CategorySelect({
   className?: string
   emptyLabel?: string
   highlightEmpty?: boolean
+  /** For filters: an extra "No category" item, besides the empty value (e.g. "All categories"). */
+  uncategorizedOption?: { selected: boolean; onSelect: () => void }
   id?: string
 }) {
   const { t } = useTranslation()
@@ -56,6 +59,7 @@ export function CategorySelect({
   const selected = value !== null ? byId.get(value) : undefined
   const parent = selected?.parent_id ? byId.get(selected.parent_id) : undefined
   const noneLabel = emptyLabel ?? t('tx.noCategory')
+  const uncategorizedSelected = uncategorizedOption?.selected ?? false
 
   const pick = (next: number | null) => {
     onChange(next)
@@ -74,7 +78,7 @@ export function CategorySelect({
           size={size === 'sm' ? 'sm' : 'default'}
           className={cn(
             'w-full justify-between font-normal',
-            !selected && 'text-muted-foreground',
+            !selected && !uncategorizedSelected && 'text-muted-foreground',
             highlightEmpty && !selected && 'border-warning',
             className,
           )}
@@ -85,6 +89,8 @@ export function CategorySelect({
                 {parent && <span className="text-muted-foreground">{categoryName(parent)} / </span>}
                 {categoryName(selected)}
               </>
+            ) : uncategorizedSelected ? (
+              t('tx.noCategory')
             ) : (
               noneLabel
             )}
@@ -100,8 +106,15 @@ export function CategorySelect({
             <CommandGroup>
               <CommandItem value={`__none__ ${noneLabel}`} onSelect={() => pick(null)}>
                 <span className="text-muted-foreground">{noneLabel}</span>
-                <Check className={cn('ml-auto', value === null ? 'opacity-100' : 'opacity-0')} />
+                <Check className={cn('ml-auto', value === null && !uncategorizedSelected ? 'opacity-100' : 'opacity-0')} />
               </CommandItem>
+              {uncategorizedOption && (
+                <CommandItem value={`__uncategorized__ ${t('tx.noCategory')}`}
+                  onSelect={() => { uncategorizedOption.onSelect(); setOpen(false) }}>
+                  <span>{t('tx.noCategory')}</span>
+                  <Check className={cn('ml-auto', uncategorizedSelected ? 'opacity-100' : 'opacity-0')} />
+                </CommandItem>
+              )}
             </CommandGroup>
             {kinds.map((k) => (
               <div key={k}>
