@@ -116,6 +116,7 @@ export interface Transaction {
   category_id: number | null
   category_locked: boolean
   transfer_id: number | null
+  other_account_id: number | null
   debt_id: number | null
   hint: string | null
   reference: string | null

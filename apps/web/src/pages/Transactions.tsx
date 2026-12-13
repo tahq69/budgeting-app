@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeftRight, Landmark, MoreHorizontal, Search } from 'lucide-react'
+import { ArrowLeftRight, Landmark, MoreHorizontal, PiggyBank, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
@@ -31,8 +31,8 @@ import { formatMoney, formatShortDate } from '../format'
 import { currentMonth, useAccounts, useCategories } from '../queries'
 
 const PAGE = 100
-type Kind = 'all' | 'spending' | 'income' | 'transfers' | 'debt'
-const KINDS: Kind[] = ['all', 'spending', 'income', 'transfers', 'debt']
+type Kind = 'all' | 'spending' | 'income' | 'transfers' | 'savings' | 'debt'
+const KINDS: Kind[] = ['all', 'spending', 'income', 'transfers', 'savings', 'debt']
 
 export function Transactions() {
   const { t } = useTranslation()
@@ -108,6 +108,28 @@ export function Transactions() {
   }
 
   const accountName = (id: number) => accounts.data?.find((a) => a.id === id)?.name ?? ''
+  const isPot = (id: number | null) => id !== null && pots.some((a) => a.id === id)
+  // Where the money of a transfer went (or came from): a savings pot gets its own badge.
+  const transferBadge = (tx: Transaction) => {
+    const other = tx.other_account_id
+    const out = tx.amount_cents < 0
+    if (isPot(other) || (isPot(tx.account_id) && other !== null)) {
+      const label = isPot(other)
+        ? t(out ? 'tx.intoSavings' : 'tx.fromSavings', { name: accountName(other!) })
+        : t(out ? 'tx.savingsOut' : 'tx.savingsIn', { name: other ? accountName(other) : '' })
+      return (
+        <Badge variant="outline" className="max-w-full text-emerald-700 dark:text-emerald-300" title={label}>
+          <PiggyBank /><span className="truncate">{label}</span>
+        </Badge>
+      )
+    }
+    const label = other ? t(out ? 'tx.transferTo' : 'tx.transferFrom', { name: accountName(other) }) : t('tx.transfer')
+    return (
+      <Badge variant="outline" className="max-w-full text-sky-700 dark:text-sky-300" title={label}>
+        <ArrowLeftRight /><span className="truncate">{label}</span>
+      </Badge>
+    )
+  }
   const data = page.data
 
   return (
@@ -175,8 +197,8 @@ export function Transactions() {
             <div className="col-span-2 col-start-2 flex items-center gap-1 sm:col-span-1 sm:col-start-3 sm:row-start-1">
               <div className="min-w-0 flex-1">
                 {tx.transfer_id ? (
-                  <Badge variant="outline" className="text-sky-700 dark:text-sky-300"><ArrowLeftRight />{t('tx.transfer')}</Badge>
-                ) : tx.hint === 'loan_principal' ? (
+                  transferBadge(tx)
+                ) :  tx.hint === 'loan_principal' ? (
                   <Badge variant="outline" className="text-amber-700 dark:text-amber-300">
                     <Landmark />{tx.debt_id ? t('tx.debtPayment') : t('tx.loanUnlinked')}
                   </Badge>

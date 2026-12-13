@@ -217,3 +217,23 @@ def test_life_insurance_policy_statement_pairs_with_bank_payment(authed):
     assert cats[by_text["Garantētās summas komisija"]["category_id"]] == "Банковские комиссии"
     pot = authed.get("/api/reports/savings?year=2026").json()[0]
     assert pot["deposited_cents"] == 5000 and pot["balance_cents"] == 4894
+
+
+def test_list_names_other_side_and_filters_savings(authed):
+    sw, rv = _accounts(authed)
+    pot, _ = _savings(authed, sw["id"])
+    authed.post(
+        "/api/rules",
+        json={"pattern": "iemaksa krājrīkā", "action": "transfer", "target_account_id": pot["id"]},
+    )
+    authed.post("/api/rules/apply")
+    _upload(authed, "revolut.csv", rv["id"])
+    items = authed.get("/api/transactions?kind=savings").json()["items"]
+    assert [(t["account_id"], t["other_account_id"], t["amount_cents"]) for t in items] == [
+        (sw["id"], pot["id"], -66)
+    ]
+    in_pot = authed.get(f"/api/transactions?kind=savings&account_id={pot['id']}").json()["items"]
+    assert [(t["other_account_id"], t["amount_cents"]) for t in in_pot] == [(sw["id"], 66)]
+    transfers = authed.get("/api/transactions?kind=transfers").json()["items"]
+    top_up = next(t for t in transfers if t["amount_cents"] == -40000)
+    assert top_up["other_account_id"] == rv["id"]

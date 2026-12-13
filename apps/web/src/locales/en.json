@@ -197,11 +197,19 @@
       "spending": "Spending",
       "income": "Income",
       "transfers": "Transfers",
+      "savings": "Savings",
       "debt": "Debt payments"
     },
     "count_one": "{{count}} transaction",
     "count_other": "{{count}} transactions",
     "transfer": "Transfer between accounts",
+    "toSavings": "Transfer to savings",
+    "intoSavings": "To savings: {{name}}",
+    "fromSavings": "From savings: {{name}}",
+    "savingsIn": "Paid in from {{name}}",
+    "savingsOut": "Taken out to {{name}}",
+    "transferTo": "Transfer → {{name}}",
+    "transferFrom": "Transfer ← {{name}}",
     "debtPayment": "Debt repayment",
     "loanUnlinked": "Loan repayment (debt not added)",
     "fee": "fee",
@@ -218,7 +226,6 @@
     "allMonths": "All months",
     "searchCategory": "Find a category…",
     "noCategoryFound": "No category found",
-    "toSavings": "Transfer to savings",
     "toSavingsHint": "Always for this payee"
   },
   "rules": {

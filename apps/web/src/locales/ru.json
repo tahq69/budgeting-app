@@ -219,6 +219,7 @@
       "spending": "Расходы",
       "income": "Доходы",
       "transfers": "Переводы",
+      "savings": "Накопления",
       "debt": "Платежи по долгам"
     },
     "count_one": "{{count}} операция",
@@ -226,6 +227,13 @@
     "count_many": "{{count}} операций",
     "count_other": "{{count}} операции",
     "transfer": "Перевод между счетами",
+    "toSavings": "Перевод в накопления",
+    "intoSavings": "В накопления: {{name}}",
+    "fromSavings": "Из накоплений: {{name}}",
+    "savingsIn": "Взнос из {{name}}",
+    "savingsOut": "Снятие в {{name}}",
+    "transferTo": "Перевод → {{name}}",
+    "transferFrom": "Перевод ← {{name}}",
     "debtPayment": "Погашение долга",
     "loanUnlinked": "Погашение кредита (долг не добавлен)",
     "fee": "комиссия",
@@ -244,7 +252,6 @@
     "allMonths": "Все месяцы",
     "searchCategory": "Найти категорию…",
     "noCategoryFound": "Категория не найдена",
-    "toSavings": "Перевод в накопления",
     "toSavingsHint": "Всегда для этого получателя"
   },
   "rules": {

@@ -227,6 +227,8 @@ class TransactionOut(ORM):
     debt_id: int | None
     hint: str | None
     reference: str | None
+    # For a transfer: the own account of its other side (None while it has only one side).
+    other_account_id: int | None = None
 
 
 class TransactionPage(BaseModel):

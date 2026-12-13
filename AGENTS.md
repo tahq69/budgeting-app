@@ -104,6 +104,10 @@ Always run `pnpm check` before you consider a change done.
   uses `routers/transactions.py: rule_pattern`, which for transfers takes the longest
   digit-free chunk of the description (contract numbers differ per payment) instead of the
   counterparty, then back-fills matching one-sided transfers.
+  `TransactionOut.other_account_id` (filled by `routers/transactions.py: with_other_side`) names
+  the other side's account, so Operations shows "To savings: <pot>" / "Transfer → <account>"
+  badges; `kind=savings` lists transfers touching a pot (only the non-pot side unless an
+  account is filtered).
 - **Defaults are versioned**: bump `DEFAULTS_VERSION` and list new built-in categories / rule
   patterns in `CATEGORIES_ADDED_IN` / `RULES_ADDED_IN`, so older households get exactly those once
   (a default the user deleted is never re-added).

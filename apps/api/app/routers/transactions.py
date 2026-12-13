@@ -5,10 +5,13 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy import case, func, or_, select
+from sqlalchemy.orm import Session
 
 from app.deps import CurrentUser, DbSession
 from app.i18n import tr
 from app.models import (
+    Account,
+    AccountType,
     Category,
     CategoryRule,
     RuleAction,
@@ -24,7 +27,8 @@ from app.services.savings import link_existing_transfers, valid_target
 
 router = APIRouter(prefix="/api", tags=["transactions"])
 
-Kind = Literal["all", "spending", "income", "transfers", "debt"]
+Kind = Literal["all", "spending", "income", "transfers", "savings", "debt"]
+POT_TYPES = (AccountType.savings, AccountType.investment)
 
 
 def month_range(month: str) -> tuple[date, date]:
@@ -81,6 +85,18 @@ def list_transactions(
         conds += [Transaction.amount_cents > 0, not_transfer]
     elif kind == "transfers":
         conds.append(Transaction.transfer_id.is_not(None))
+    elif kind == "savings":
+        # Transfers to or from a savings pot; without an account filter only the side outside
+        # the pots, so each move is listed once.
+        pots = select(Account.id).where(
+            Account.household_id == user.household_id, Account.type.in_(POT_TYPES)
+        )
+        touching_pot = select(Transaction.transfer_id).where(
+            Transaction.transfer_id.is_not(None), Transaction.account_id.in_(pots)
+        )
+        conds.append(Transaction.transfer_id.in_(touching_pot))
+        if not account_id:
+            conds.append(Transaction.account_id.not_in(pots))
     elif kind == "debt":
         conds.append(Transaction.debt_id.is_not(None))
     if q:
@@ -109,7 +125,7 @@ def list_transactions(
         .offset(offset)
     )
     return TransactionPage(
-        items=[TransactionOut.model_validate(t) for t in items],
+        items=with_other_side(db, list(items)),
         total=total,
         sum_in_cents=sum_in,
         sum_out_cents=sum_out,
@@ -201,8 +217,29 @@ def update_transaction(
 
     db.commit()
     return TransactionUpdateResult(
-        transaction=TransactionOut.model_validate(tx), similar_updated=similar
+        transaction=with_other_side(db, [tx])[0], similar_updated=similar
     )
+
+
+def with_other_side(db: Session, txs: list[Transaction]) -> list[TransactionOut]:
+    """Add the account of each transfer's other side, so the list can say where money went."""
+    transfer_ids = {t.transfer_id for t in txs if t.transfer_id is not None}
+    legs: dict[int, list[tuple[int, int]]] = {}
+    if transfer_ids:
+        rows = db.execute(
+            select(Transaction.transfer_id, Transaction.id, Transaction.account_id).where(
+                Transaction.transfer_id.in_(transfer_ids)
+            )
+        )
+        for transfer_id, tx_id, account_id in rows:
+            legs.setdefault(transfer_id, []).append((tx_id, account_id))
+    out = []
+    for t in txs:
+        other = next(
+            (a for i, a in legs.get(t.transfer_id, []) if i != t.id and a != t.account_id), None
+        )
+        out.append(TransactionOut.model_validate(t).model_copy(update={"other_account_id": other}))
+    return out
 
 
 def rule_pattern(tx: Transaction, transfer: bool = False) -> str:
