@@ -230,11 +230,12 @@
   "categories": {
     "add": "New category",
     "addSub": "subcategory",
-    "name": "Name",
     "used": "Transactions in this category",
     "confirmDelete": "Transactions in this category ({{count}}) will be left without a category.",
     "confirmRootDelete": "Subcategories are deleted too. Their transactions will be left without a category and their rules deleted.",
-    "deleteTitle": "Delete “{{name}}”?"
+    "deleteTitle": "Delete “{{name}}”?",
+    "nameRu": "Name in Russian",
+    "nameEn": "Name in English"
   },
   "prefs": {
     "language": "Language",

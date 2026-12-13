@@ -32,8 +32,9 @@ def create_category(body: CategoryCreate, user: CurrentUser, db: DbSession) -> C
         if parent.kind != body.kind:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("kind_must_match_parent"))
     category = Category(household_id=user.household_id, **body.model_dump())
-    category.name = category.name.strip()
-    if _conflict(db, category, category.name):
+    category.name_ru = category.name_ru.strip()
+    category.name_en = category.name_en.strip()
+    if _conflict(db, category, category.name_ru, category.name_en):
         raise HTTPException(status.HTTP_409_CONFLICT, tr("category_exists"))
     db.add(category)
     db.commit()
@@ -47,7 +48,8 @@ def _get(db: DbSession, user: User, category_id: int) -> Category:
     return cat
 
 
-def _conflict(db: DbSession, cat: Category, name: str) -> bool:
+def _conflict(db: DbSession, cat: Category, name_ru: str, name_en: str) -> bool:
+    """A sibling (same parent) already has this Russian or English name."""
     return bool(
         db.scalar(
             select(Category.id).where(
@@ -55,7 +57,8 @@ def _conflict(db: DbSession, cat: Category, name: str) -> bool:
                 Category.parent_id.is_(None)
                 if cat.parent_id is None
                 else Category.parent_id == cat.parent_id,
-                Category.name == name,
+                (func.lower(Category.name_ru) == name_ru.lower())
+                | (func.lower(Category.name_en) == name_en.lower()),
                 Category.id != cat.id,
             )
         )
@@ -67,11 +70,12 @@ def update_category(
     category_id: int, body: CategoryUpdate, user: CurrentUser, db: DbSession
 ) -> Category:
     cat = _get(db, user, category_id)
-    if body.name is not None:
-        name = body.name.strip()
-        if _conflict(db, cat, name):
+    name_ru = body.name_ru.strip() if body.name_ru is not None else cat.name_ru
+    name_en = body.name_en.strip() if body.name_en is not None else cat.name_en
+    if (name_ru, name_en) != (cat.name_ru, cat.name_en):
+        if _conflict(db, cat, name_ru, name_en):
             raise HTTPException(status.HTTP_409_CONFLICT, tr("category_exists"))
-        cat.name = name
+        cat.name_ru, cat.name_en = name_ru, name_en
     if "icon" in body.model_fields_set:
         cat.icon = body.icon
     db.commit()

@@ -14,6 +14,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import type { Category, CategoryKind } from '../api'
+import { categoryLabel, categoryName } from '../queries'
 
 /** Plain "contains" search (cmdk's default fuzzy match is too loose for category names). */
 function containsFilter(value: string, search: string, keywords?: string[]): number {
@@ -81,8 +82,8 @@ export function CategorySelect({
           <span className="truncate">
             {selected ? (
               <>
-                {parent && <span className="text-muted-foreground">{parent.name} / </span>}
-                {selected.name}
+                {parent && <span className="text-muted-foreground">{categoryName(parent)} / </span>}
+                {categoryName(selected)}
               </>
             ) : (
               noneLabel
@@ -111,10 +112,10 @@ export function CategorySelect({
                     .flatMap((root) => [root, ...categories.filter((c) => c.parent_id === root.id)])
                     .map((c) => {
                       const isChild = c.parent_id !== null
-                      const path = isChild ? `${byId.get(c.parent_id!)?.name} / ${c.name}` : c.name
+                      const path = categoryLabel(categories, c.id)
                       return (
-                        <CommandItem key={c.id} value={`${c.id} ${path}`} keywords={[path]} onSelect={() => pick(c.id)}>
-                          <span className={cn(isChild && 'pl-4')}>{c.name}</span>
+                        <CommandItem key={c.id} value={`${c.id} ${path}`} keywords={[path, c.name_ru, c.name_en]} onSelect={() => pick(c.id)}>
+                          <span className={cn(isChild && 'pl-4')}>{categoryName(c)}</span>
                           <Check className={cn('ml-auto', value === c.id ? 'opacity-100' : 'opacity-0')} />
                         </CommandItem>
                       )

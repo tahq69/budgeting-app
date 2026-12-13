@@ -15,35 +15,57 @@ from app.models import (
 )
 from app.security import hash_password
 
-DEFAULT_CATEGORIES: dict[CategoryKind, list[tuple[str, str, list[str]]]] = {
+# (Russian name, English name, icon, [(Russian, English) sub-categories]). The Russian name is
+# the key that seeding, default rules and the migrations match on.
+DEFAULT_CATEGORIES: dict[CategoryKind, list[tuple[str, str, str, list[tuple[str, str]]]]] = {
     CategoryKind.expense: [
-        ("Продукты", "shopping-cart", []),
-        ("Жильё", "home", ["Коммунальные услуги", "Аренда / ипотека", "Ремонт"]),
+        ("Продукты", "Groceries", "shopping-cart", []),
+        (
+            "Жильё",
+            "Housing",
+            "home",
+            [
+                ("Коммунальные услуги", "Utilities"),
+                ("Аренда / ипотека", "Rent / mortgage"),
+                ("Ремонт", "Repairs"),
+            ],
+        ),
         (
             "Транспорт",
+            "Transport",
             "car",
-            ["Топливо", "Парковка", "Обслуживание авто", "Общественный транспорт"],
+            [
+                ("Топливо", "Fuel"),
+                ("Парковка", "Parking"),
+                ("Обслуживание авто", "Car maintenance"),
+                ("Общественный транспорт", "Public transport"),
+            ],
         ),
-        ("Связь и подписки", "wifi", ["Телефон", "Интернет", "Подписки"]),
-        ("Здоровье", "heart", ["Аптека", "Врачи"]),
-        ("Страхование", "shield", []),
-        ("Дети", "baby", []),
-        ("Кафе и рестораны", "coffee", []),
-        ("Развлечения", "gamepad", []),
-        ("Одежда", "shirt", []),
-        ("Дом и быт", "sofa", []),
-        ("Подарки", "gift", []),
-        ("Снятие наличных", "banknote", []),
-        ("Банковские комиссии", "landmark", []),
-        ("Проценты по долгам", "percent", []),
-        ("Налоги и пошлины", "receipt", []),
-        ("Прочее", "dots", []),
+        (
+            "Связь и подписки",
+            "Phone and subscriptions",
+            "wifi",
+            [("Телефон", "Phone"), ("Интернет", "Internet"), ("Подписки", "Subscriptions")],
+        ),
+        ("Здоровье", "Health", "heart", [("Аптека", "Pharmacy"), ("Врачи", "Doctors")]),
+        ("Страхование", "Insurance", "shield", []),
+        ("Дети", "Children", "baby", []),
+        ("Кафе и рестораны", "Cafes and restaurants", "coffee", []),
+        ("Развлечения", "Entertainment", "gamepad", []),
+        ("Одежда", "Clothing", "shirt", []),
+        ("Дом и быт", "Home and household", "sofa", []),
+        ("Подарки", "Gifts", "gift", []),
+        ("Снятие наличных", "Cash withdrawals", "banknote", []),
+        ("Банковские комиссии", "Bank fees", "landmark", []),
+        ("Проценты по долгам", "Debt interest", "percent", []),
+        ("Налоги и пошлины", "Taxes and fees", "receipt", []),
+        ("Прочее", "Other", "dots", []),
     ],
     CategoryKind.income: [
-        ("Зарплата", "briefcase", []),
-        ("Пособия", "hand", []),
-        ("Возвраты", "rotate", []),
-        ("Прочие доходы", "dots", []),
+        ("Зарплата", "Salary", "briefcase", []),
+        ("Пособия", "Benefits", "hand", []),
+        ("Возвраты", "Refunds", "rotate", []),
+        ("Прочие доходы", "Other income", "dots", []),
     ],
 }
 
@@ -200,21 +222,31 @@ DEFAULT_TRANSFER_RULES = [
 def seed_categories(db: Session, household: Household) -> None:
     """Add any default category that the household does not have yet (safe to run again)."""
     existing = {
-        (c.kind, c.parent_id, c.name): c
+        (c.kind, c.parent_id, c.name_ru): c
         for c in db.scalars(select(Category).where(Category.household_id == household.id))
     }
     for kind, items in DEFAULT_CATEGORIES.items():
-        for name, icon, children in items:
-            parent = existing.get((kind, None, name))
+        for name_ru, name_en, icon, children in items:
+            parent = existing.get((kind, None, name_ru))
             if parent is None:
-                parent = Category(household_id=household.id, name=name, kind=kind, icon=icon)
+                parent = Category(
+                    household_id=household.id,
+                    name_ru=name_ru,
+                    name_en=name_en,
+                    kind=kind,
+                    icon=icon,
+                )
                 db.add(parent)
                 db.flush()
-            for child in children:
-                if (kind, parent.id, child) not in existing:
+            for child_ru, child_en in children:
+                if (kind, parent.id, child_ru) not in existing:
                     db.add(
                         Category(
-                            household_id=household.id, parent_id=parent.id, name=child, kind=kind
+                            household_id=household.id,
+                            parent_id=parent.id,
+                            name_ru=child_ru,
+                            name_en=child_en,
+                            kind=kind,
                         )
                     )
     db.flush()
@@ -229,7 +261,7 @@ def seed_rules(db: Session, household: Household) -> None:
     ):
         return
     by_name = {
-        c.name: c.id
+        c.name_ru: c.id
         for c in db.scalars(select(Category).where(Category.household_id == household.id))
     }
 

@@ -117,7 +117,7 @@ def link_debt_payments(db: Session, household_id: int) -> int:
         return 0
     interest_cat = db.scalar(
         select(Category.id).where(
-            Category.household_id == household_id, Category.name == "Проценты по долгам"
+            Category.household_id == household_id, Category.name_ru == "Проценты по долгам"
         )
     )
     linked = 0

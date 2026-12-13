@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { api, type MonthSummary } from '../api'
 import { formatMoney } from '../format'
 import { MonthField } from './MonthField'
-import { currentMonth, rootCategoryId, useCategories } from '../queries'
+import { categoryLabel, currentMonth, rootCategoryId, useCategories } from '../queries'
 
 export function MonthSummaryCard() {
   const { t } = useTranslation()
@@ -30,7 +30,7 @@ export function MonthSummaryCard() {
   const top = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
   const max = top[0]?.[1] ?? 1
   const name = (id: number | null) =>
-    id === null ? t('tx.noCategory') : (categories.data?.find((c) => c.id === id)?.name ?? '')
+    id === null ? t('tx.noCategory') : categoryLabel(categories.data, id)
   const left = s ? s.income_cents - s.expense_cents - s.debt_principal_cents : 0
 
   return (

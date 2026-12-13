@@ -41,7 +41,7 @@ def test_import_reconciles_categorises_and_matches(authed):
     assert r["transfers_by_rule"] == 1  # "To investment account"
     assert r["account_balance_cents"] == 25950
 
-    cats = {c["id"]: c["name"] for c in authed.get("/api/categories").json()}
+    cats = {c["id"]: c["name_ru"] for c in authed.get("/api/categories").json()}
     txs = authed.get("/api/transactions?limit=100").json()["items"]
     by_text = {t["counterparty"] or t["description"]: t for t in txs}
     assert cats[by_text["MAXIMA LV R095 LV-1067 Riga"]["category_id"]] == "Продукты"
@@ -86,7 +86,7 @@ def test_adding_debt_links_past_payments(authed):
 def test_manual_category_with_rule_and_transfer(authed):
     sw, _ = _accounts(authed)
     _upload(authed, "swedbank.csv", sw["id"])
-    cats = {c["name"]: c["id"] for c in authed.get("/api/categories").json()}
+    cats = {c["name_ru"]: c["id"] for c in authed.get("/api/categories").json()}
     unknown = authed.get("/api/transactions?uncategorized=true&q=nezin").json()["items"][0]
     r = authed.patch(
         f"/api/transactions/{unknown['id']}",

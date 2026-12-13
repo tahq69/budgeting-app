@@ -101,20 +101,23 @@ class AccountOut(ORM, AccountBase):
 
 
 class CategoryCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    name_ru: str = Field(min_length=1, max_length=100)
+    name_en: str = Field(min_length=1, max_length=100)
     kind: CategoryKind
     parent_id: int | None = None
     icon: str | None = None
 
 
 class CategoryUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=100)
+    name_ru: str | None = Field(default=None, min_length=1, max_length=100)
+    name_en: str | None = Field(default=None, min_length=1, max_length=100)
     icon: str | None = None
 
 
 class CategoryOut(ORM):
     id: int
-    name: str
+    name_ru: str
+    name_en: str
     kind: CategoryKind
     parent_id: int | None
     icon: str | None

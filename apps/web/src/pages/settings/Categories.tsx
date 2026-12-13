@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import { api, type Category, type CategoryKind } from '../../api'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { ErrorAlert } from '../../components/ErrorAlert'
-import { useCategories } from '../../queries'
+import { categoryName, useCategories } from '../../queries'
 import { SettingsPage } from './SettingsPage'
 
 export function CategoriesSettings() {
@@ -62,12 +62,12 @@ function useRefresh() {
 }
 
 function Row({ cat, usage }: { cat: Category; usage?: Record<string, number> }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const refresh = useRefresh()
   const [editing, setEditing] = useState(false)
-  const [name, setName] = useState(cat.name)
+  const [names, setNames] = useState({ name_ru: cat.name_ru, name_en: cat.name_en })
   const rename = useMutation({
-    mutationFn: () => api.patch(`/categories/${cat.id}`, { name }),
+    mutationFn: () => api.patch(`/categories/${cat.id}`, names),
     onSuccess: () => {
       setEditing(false)
       refresh()
@@ -80,24 +80,29 @@ function Row({ cat, usage }: { cat: Category; usage?: Record<string, number> }) 
 
   if (editing) {
     return (
-      <form className="flex items-center gap-1 py-1" onSubmit={(e) => { e.preventDefault(); rename.mutate() }}>
-        <Input className="h-8" autoFocus required value={name} onChange={(e) => setName(e.target.value)} />
+      <form className="flex items-start gap-1 py-1" onSubmit={(e) => { e.preventDefault(); rename.mutate() }}>
+        <NameInputs value={names} onChange={setNames} />
         <Button type="submit" variant="ghost" size="icon-sm" aria-label={t('common.save')}><Check /></Button>
         <Button type="button" variant="ghost" size="icon-sm" aria-label={t('common.cancel')}
-          onClick={() => { setEditing(false); setName(cat.name) }}><X /></Button>
+          onClick={() => { setEditing(false); setNames({ name_ru: cat.name_ru, name_en: cat.name_en }) }}><X /></Button>
       </form>
     )
   }
   return (
     <div className="group hover:bg-muted/50 flex items-center gap-2 rounded-md px-2 py-1">
-      <span className={cn('flex-1', isRoot ? 'font-medium' : 'text-sm')}>{cat.name}</span>
+      <span className={cn('flex-1', isRoot ? 'font-medium' : 'text-sm')}>
+        {categoryName(cat)}
+        <span className="text-muted-foreground ml-2 text-xs font-normal">
+          {i18n.resolvedLanguage === 'en' ? cat.name_ru : cat.name_en}
+        </span>
+      </span>
       {count > 0 && <Badge variant="secondary" title={t('categories.used')}>{count}</Badge>}
       <Button variant="ghost" size="icon-xs" className="opacity-50 group-hover:opacity-100"
         onClick={() => setEditing(true)} aria-label={t('common.edit')}><Pencil /></Button>
       <ConfirmDialog
         trigger={<Button variant="ghost" size="icon-xs" className="text-destructive opacity-50 group-hover:opacity-100"
           aria-label={t('common.delete')}><Trash2 /></Button>}
-        title={t('categories.deleteTitle', { name: cat.name })}
+        title={t('categories.deleteTitle', { name: categoryName(cat) })}
         description={isRoot ? t('categories.confirmRootDelete', { count }) : t('categories.confirmDelete', { count })}
         onConfirm={() => remove.mutate()} />
     </div>
@@ -108,11 +113,11 @@ function AddForm({ kind, parentId, small }: { kind: CategoryKind; parentId: numb
   const { t } = useTranslation()
   const refresh = useRefresh()
   const [open, setOpen] = useState(false)
-  const [name, setName] = useState('')
+  const [names, setNames] = useState(EMPTY_NAMES)
   const add = useMutation({
-    mutationFn: () => api.post('/categories', { name, kind, parent_id: parentId }),
+    mutationFn: () => api.post('/categories', { ...names, kind, parent_id: parentId }),
     onSuccess: () => {
-      setName('')
+      setNames(EMPTY_NAMES)
       setOpen(false)
       refresh()
     },
@@ -131,11 +136,32 @@ function AddForm({ kind, parentId, small }: { kind: CategoryKind; parentId: numb
     )
   }
   return (
-    <form onSubmit={submit} className="flex items-center gap-1 py-1">
-      <Input className="h-8" autoFocus required placeholder={t('categories.name')} value={name}
-        onChange={(e) => setName(e.target.value)} />
+    <form onSubmit={submit} className="flex items-start gap-1 py-1">
+      <NameInputs value={names} onChange={setNames} />
       <Button type="submit" size="sm" disabled={add.isPending}>{t('common.add')}</Button>
       <Button type="button" variant="ghost" size="icon-sm" onClick={() => setOpen(false)}><X /></Button>
     </form>
+  )
+}
+
+type Names = { name_ru: string; name_en: string }
+
+const EMPTY_NAMES: Names = { name_ru: '', name_en: '' }
+
+/** Russian and English name fields; both are required. The current UI language comes first. */
+function NameInputs({ value, onChange }: { value: Names; onChange: (value: Names) => void }) {
+  const { t, i18n } = useTranslation()
+  const keys: (keyof Names)[] = i18n.resolvedLanguage === 'en' ? ['name_en', 'name_ru'] : ['name_ru', 'name_en']
+  return (
+    <div className="grid flex-1 gap-1 sm:grid-cols-2">
+      {keys.map((key, i) => {
+        const label = t(key === 'name_ru' ? 'categories.nameRu' : 'categories.nameEn')
+        return (
+          <Input key={key} className="h-8" required autoFocus={i === 0} lang={key.slice(-2)}
+            placeholder={label} aria-label={label}
+            value={value[key]} onChange={(e) => onChange({ ...value, [key]: e.target.value })} />
+        )
+      })}
+    </div>
   )
 }

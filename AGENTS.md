@@ -128,7 +128,9 @@ Always run `pnpm check` before you consider a change done.
   (`budget-lang`) and switched from `PreferencesMenu`; the app remounts on change.
 - API error messages are translated on the server: add them to `MESSAGES` in
   `apps/api/app/i18n.py` and raise with `tr("key")`. The web client sends `Accept-Language`.
-  Category names are household data (seeded in Russian), not translations.
+  Categories have two names, `name_ru` and `name_en`, both required; show them with
+  `categoryName()` / `categoryLabel()` from `queries.ts`. Seeds and default rules match on
+  `name_ru`.
 - Theme: `ThemeProvider` (`components/theme-provider.tsx`) toggles the `dark` class on `<html>`
   (light / dark / system, saved as `budget-theme`); `index.html` applies it before React loads.
   Use theme tokens, never fixed colours, so both themes work.

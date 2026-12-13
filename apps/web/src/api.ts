@@ -95,7 +95,8 @@ export type CategoryKind = 'expense' | 'income'
 
 export interface Category {
   id: number
-  name: string
+  name_ru: string
+  name_en: string
   kind: CategoryKind
   parent_id: number | null
   icon: string | null

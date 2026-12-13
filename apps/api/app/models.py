@@ -123,11 +123,13 @@ class Category(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     household_id: Mapped[int] = mapped_column(ForeignKey("households.id"), index=True)
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id"))
-    name: Mapped[str] = mapped_column(String(100))
+    # Every category has a Russian and an English name; the UI shows the one for its language.
+    name_ru: Mapped[str] = mapped_column(String(100))
+    name_en: Mapped[str] = mapped_column(String(100))
     kind: Mapped[CategoryKind] = mapped_column(Enum(CategoryKind, native_enum=False, length=20))
     icon: Mapped[str | None] = mapped_column(String(40))
 
-    __table_args__ = (UniqueConstraint("household_id", "parent_id", "name"),)
+    __table_args__ = (UniqueConstraint("household_id", "parent_id", "name_ru"),)
 
 
 class ImportBatch(Base):

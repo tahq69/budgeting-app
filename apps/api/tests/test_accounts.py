@@ -19,13 +19,14 @@ def test_account_crud(authed):
     assert authed.get("/api/accounts").json() == []
 
 
-def test_default_categories_are_russian(authed):
+def test_default_categories_have_both_names(authed):
     cats = authed.get("/api/categories").json()
-    names = {c["name"] for c in cats}
+    names = {c["name_ru"] for c in cats}
     assert {"Продукты", "Зарплата", "Проценты по долгам"} <= names
-    child = next(c for c in cats if c["name"] == "Топливо")
+    child = next(c for c in cats if c["name_ru"] == "Топливо")
     parent = next(c for c in cats if c["id"] == child["parent_id"])
-    assert parent["name"] == "Транспорт"
+    assert parent["name_ru"] == "Транспорт"
+    assert (child["name_en"], parent["name_en"]) == ("Fuel", "Transport")
 
 
 def test_debt_crud(authed):
@@ -69,28 +70,65 @@ def test_other_household_cannot_see_account(authed, client):
 
 
 def test_category_create_rename_delete(authed):
-    cats = {c["name"]: c for c in authed.get("/api/categories").json()}
+    cats = {c["name_ru"]: c for c in authed.get("/api/categories").json()}
     transport = cats["Транспорт"]
     r = authed.post(
-        "/api/categories", json={"name": "Такси", "kind": "expense", "parent_id": transport["id"]}
+        "/api/categories",
+        json={
+            "name_ru": "Такси",
+            "name_en": "Taxi",
+            "kind": "expense",
+            "parent_id": transport["id"],
+        },
     )
     assert r.status_code == 201
     taxi = r.json()
     dup = authed.post(
-        "/api/categories", json={"name": "Такси", "kind": "expense", "parent_id": transport["id"]}
+        "/api/categories",
+        json={
+            "name_ru": "Такси",
+            "name_en": "Taxi",
+            "kind": "expense",
+            "parent_id": transport["id"],
+        },
     )
     assert dup.status_code == 409
-    r = authed.patch(f"/api/categories/{taxi['id']}", json={"name": "Такси и каршеринг"})
-    assert r.json()["name"] == "Такси и каршеринг"
+    dup_en = authed.post(
+        "/api/categories",
+        json={
+            "name_ru": "Такси 2",
+            "name_en": "taxi",
+            "kind": "expense",
+            "parent_id": transport["id"],
+        },
+    )
+    assert dup_en.status_code == 409
+    missing_en = authed.post("/api/categories", json={"name_ru": "Без перевода", "kind": "expense"})
+    assert missing_en.status_code == 422
+    dup_en = authed.post(
+        "/api/categories",
+        json={
+            "name_ru": "Такси 2",
+            "name_en": "taxi",
+            "kind": "expense",
+            "parent_id": transport["id"],
+        },
+    )
+    assert dup_en.status_code == 409
+    missing_en = authed.post("/api/categories", json={"name_ru": "Без перевода", "kind": "expense"})
+    assert missing_en.status_code == 422
+    r = authed.patch(f"/api/categories/{taxi['id']}", json={"name_ru": "Такси и каршеринг"})
+    assert r.json()["name_ru"] == "Такси и каршеринг"
+    assert r.json()["name_en"] == "Taxi"
     authed.post("/api/rules", json={"pattern": "bolt", "category_id": taxi["id"]})
     assert authed.delete(f"/api/categories/{transport['id']}").status_code == 204
-    names = {c["name"] for c in authed.get("/api/categories").json()}
+    names = {c["name_ru"] for c in authed.get("/api/categories").json()}
     assert "Транспорт" not in names and "Такси и каршеринг" not in names and "Топливо" not in names
     assert not any(r["pattern"] == "bolt" for r in authed.get("/api/rules").json())
 
 
 def test_deleted_default_category_stays_deleted(authed):
-    cats = {c["name"]: c for c in authed.get("/api/categories").json()}
+    cats = {c["name_ru"]: c for c in authed.get("/api/categories").json()}
     authed.delete(f"/api/categories/{cats['Подарки']['id']}")
-    names = {c["name"] for c in authed.get("/api/categories").json()}
+    names = {c["name_ru"] for c in authed.get("/api/categories").json()}
     assert "Подарки" not in names
