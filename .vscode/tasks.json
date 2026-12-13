@@ -1,0 +1,114 @@
+{
+  // Terminal > Run Task… (or Ctrl+Shift+B for "dev: all")
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "install",
+      "detail": "pnpm install + uv sync",
+      "type": "shell",
+      "command": "pnpm install; uv sync",
+      "problemMatcher": []
+    },
+    {
+      "label": "dev: all",
+      "detail": "API on :8000 and UI on :5173 together (Turborepo)",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["dev"],
+      "isBackground": true,
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "dev: api",
+      "detail": "FastAPI with auto-reload on http://localhost:8000 (docs at /docs)",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["--filter", "@budget/api", "dev"],
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "uvicorn",
+        "pattern": { "regexp": "^__never_matches__$" },
+        "background": {
+          "activesBegin": "Will watch for changes",
+          "beginsPattern": "Will watch for changes",
+          "endsPattern": "Application startup complete"
+        }
+      }
+    },
+    {
+      "label": "dev: web",
+      "detail": "Vite dev server on http://localhost:5173",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["--filter", "@budget/web", "dev"],
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": { "regexp": "^__never_matches__$" },
+        "background": {
+          "activesBegin": "VITE",
+          "beginsPattern": "VITE",
+          "endsPattern": "Local:"
+        }
+      }
+    },
+    {
+      "label": "check",
+      "detail": "Lint, test and build every app",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["check"],
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "test: api",
+      "detail": "pytest",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["--filter", "@budget/api", "test"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "format: api",
+      "detail": "ruff format + fix imports",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["--filter", "@budget/api", "format"],
+      "problemMatcher": []
+    },
+    {
+      "label": "db: migrate",
+      "detail": "Apply database migrations",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["db:migrate"],
+      "problemMatcher": []
+    },
+    {
+      "label": "db: new migration",
+      "detail": "Autogenerate a migration after editing apps/api/app/models.py",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["--filter", "@budget/api", "db:revision", "${input:migrationName}"],
+      "problemMatcher": []
+    },
+    {
+      "label": "docker: up",
+      "detail": "Build and start the production image (needs .env)",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["docker:up"],
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "migrationName",
+      "type": "promptString",
+      "description": "What changed in the database?"
+    }
+  ]
+}

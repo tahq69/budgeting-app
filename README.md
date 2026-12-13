@@ -29,6 +29,9 @@ pnpm dev          # API on http://localhost:8000 (docs at /docs), UI on http://l
 On first open the app asks you to create the budget and the first user. Add your partner later under
 **Настройки → Участники бюджета**. The dev database is `apps/api/data/budget.db`; delete it to start over.
 
+In VS Code: **Ctrl+Shift+B** starts both apps, **Terminal → Run Task…** lists the rest,
+and **F5 → Full stack** debugs the API with breakpoints and opens the UI in Chrome.
+
 | Command | What it does |
 | --- | --- |
 | `pnpm check` | lint, test and build every app |

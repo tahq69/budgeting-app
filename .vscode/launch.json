@@ -1,0 +1,40 @@
+{
+  // Run and Debug (F5). "Full stack" debugs the API and opens the UI in Chrome.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "API (debug)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["app.main:app", "--port", "8000"],
+      "cwd": "${workspaceFolder}/apps/api",
+      "preLaunchTask": "db: migrate",
+      "justMyCode": true
+    },
+    {
+      "name": "API tests (debug)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-x"],
+      "cwd": "${workspaceFolder}/apps/api",
+      "justMyCode": false
+    },
+    {
+      "name": "Web (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/apps/web",
+      "preLaunchTask": "dev: web"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Full stack",
+      "configurations": ["API (debug)", "Web (Chrome)"],
+      "stopAll": true
+    }
+  ]
+}
