@@ -1,0 +1,22 @@
+{
+  "name": "budget",
+  "private": true,
+  "description": "Household budget, debt payoff and savings planner (monorepo)",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "check": "turbo run lint test build",
+    "db:migrate": "pnpm --filter @budget/api db:migrate",
+    "docker:build": "docker build -f docker/Dockerfile -t budget-app .",
+    "docker:up": "docker compose up -d --build"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.14"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@budget/api",
+  "private": true,
+  "description": "FastAPI backend. Python is managed by uv; these scripts let Turborepo run it with the rest.",
+  "scripts": {
+    "dev": "uv run alembic upgrade head && uv run uvicorn app.main:app --reload --port 8000",
+    "test": "uv run pytest",
+    "lint": "uv run ruff check . && uv run ruff format --check .",
+    "format": "uv run ruff format . && uv run ruff check --fix .",
+    "db:migrate": "uv run alembic upgrade head",
+    "db:revision": "uv run alembic revision --autogenerate -m"
+  }
+}

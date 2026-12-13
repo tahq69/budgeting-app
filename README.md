@@ -3,59 +3,51 @@
 A small self-hosted app for one household: track accounts, pay down debts, and plan savings.
 Russian UI, EUR, two or more family members sharing one budget.
 
-- **Backend:** Python 3.13, FastAPI, SQLAlchemy 2, Alembic, SQLite (`backend/`)
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, daisyUI 5, TanStack Query, react-i18next (`frontend/`)
-- **Deploy:** one Docker image (amd64 for a PC, arm64 for a Raspberry Pi) that serves the API and the built UI on port 8000. Data lives in a single SQLite file in `/data`.
+## Layout
+
+```
+apps/
+  api/        FastAPI + SQLAlchemy 2 + Alembic + SQLite (Python, managed by uv)
+  web/        React 19 + TypeScript + Vite + Tailwind CSS 4 + daisyUI 5
+packages/     shared code, when there is some (pnpm workspace)
+docker/       Dockerfile: one image serving the API and the built UI on :8000
+```
+
+The root holds the workspace tooling: **pnpm workspaces** + **Turborepo** run tasks across apps,
+and a **uv workspace** (`pyproject.toml`, `uv.lock`, one `.venv`) for the Python apps.
+Each app has a `package.json`, so `turbo` can run Python tasks too.
 
 ## Develop
 
-Needs [uv](https://docs.astral.sh/uv/) and Node 22+.
+Needs Node 22+ with pnpm (`corepack enable`) and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-# backend (http://localhost:8000, API docs at /docs)
-cd backend
-uv sync
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload
-
-# frontend (http://localhost:5173, proxies /api to the backend)
-cd frontend
-npm install
-npm run dev
+pnpm install
+pnpm dev          # API on http://localhost:8000 (docs at /docs), UI on http://localhost:5173
 ```
 
-On first open the app asks you to create the budget and the first user. Add your partner later under **Настройки → Участники бюджета**.
+On first open the app asks you to create the budget and the first user. Add your partner later under
+**Настройки → Участники бюджета**. The dev database is `apps/api/data/budget.db`; delete it to start over.
 
-The dev database is `backend/data/budget.db`. Delete it to start over.
-
-### Checks
-
-```bash
-cd backend && uv run pytest && uv run ruff check . && uv run ruff format --check .
-cd frontend && npm run build && npm run lint
-```
-
-### Database changes
-
-Edit `backend/app/models.py`, then:
-
-```bash
-cd backend
-uv run alembic revision --autogenerate -m "what changed"
-uv run alembic upgrade head
-```
+| Command | What it does |
+| --- | --- |
+| `pnpm check` | lint, test and build every app |
+| `pnpm test` / `pnpm lint` / `pnpm build` | one task across all apps |
+| `pnpm --filter @budget/api test` | one task in one app |
+| `pnpm db:migrate` | apply database migrations |
+| `pnpm --filter @budget/api db:revision "what changed"` | create a migration after editing `apps/api/app/models.py` |
 
 ## Run with Docker
 
 ```bash
 cp .env.example .env        # then set BUDGET_SECRET_KEY to a long random value
-docker compose up -d --build
+pnpm docker:up              # = docker compose up -d --build
 ```
 
 Open http://localhost:8000 (or `http://<this-pc-ip>:8000` from a phone on the same Wi-Fi).
 Back up by copying `./data/budget.db`.
 
-For a Raspberry Pi, build an arm64 image: `docker buildx build --platform linux/arm64 -t budget-app .`
+For a Raspberry Pi: `docker buildx build --platform linux/arm64 -f docker/Dockerfile -t budget-app .`
 Packaging as a Home Assistant add-on is planned for step 4.
 
 Admin commands inside the container: `docker compose exec budget budget --help`

@@ -1,6 +1,7 @@
 .git
+.turbo
 statements
-data
+**/data
 .env
 **/node_modules
 **/dist

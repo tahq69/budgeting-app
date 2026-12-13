@@ -1,6 +1,8 @@
 services:
   budget:
-    build: .
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
     image: budget-app
     restart: unless-stopped
     ports:
