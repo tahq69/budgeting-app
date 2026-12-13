@@ -74,3 +74,45 @@ def test_manual_transfer_to_pot_and_undo(authed):
     assert _balance(authed, pot["id"]) == 12000
     assert authed.delete(f"/api/imports/{batch['batch_id']}").status_code == 204
     assert _balance(authed, pot["id"]) == 10000
+
+
+def test_savings_year_report(authed):
+    sw, _ = _accounts(authed)
+    pot, _ = _savings(authed, sw["id"])
+    authed.post(
+        "/api/rules",
+        json={"pattern": "iemaksa krājrīkā", "action": "transfer", "target_account_id": pot["id"]},
+    )
+    authed.post("/api/rules/apply")
+    r = authed.get("/api/reports/savings/year?year=2026").json()
+    assert len(r["months"]) == 12
+    march = r["months"][2]
+    assert march["month"] == "2026-03"
+    assert march["income_cents"] == 250000
+    assert march["deposited_cents"] == 66
+    assert march["by_pot"] == {str(pot["id"]): 66}
+    assert (r["income_cents"], r["deposited_cents"], r["withdrawn_cents"]) == (250000, 66, 0)
+
+
+def test_user_transfer_rule_overrides_builtin_category(authed):
+    sw, _ = _accounts(authed)
+    pot, _ = _savings(authed, sw["id"])
+    maxima = authed.get("/api/transactions?q=r095").json()["items"][0]
+    assert maxima["category_id"] is not None  # set by a built-in rule
+    authed.post(
+        "/api/rules",
+        json={"pattern": "maxima", "action": "transfer", "target_account_id": pot["id"]},
+    )
+    authed.post("/api/rules/apply")
+    maxima = authed.get("/api/transactions?q=r095").json()["items"][0]
+    assert maxima["category_id"] is None and maxima["transfer_id"] is not None
+    # the Maxima purchase and the Krājrīks round-up "…/Maxima/…" both match
+    assert _balance(authed, pot["id"]) == 10000 + 1234 + 66
+    # a category picked by hand is never changed
+    tx = authed.get("/api/transactions?q=nezin").json()["items"][0]
+    cats = {c["name_ru"]: c["id"] for c in authed.get("/api/categories").json()}
+    authed.patch(f"/api/transactions/{tx['id']}", json={"category_id": cats["Подарки"]})
+    authed.post("/api/rules", json={"pattern": "nezin", "category_id": cats["Одежда"]})
+    authed.post("/api/rules/apply")
+    tx = authed.get("/api/transactions?q=nezin").json()["items"][0]
+    assert tx["category_id"] == cats["Подарки"]

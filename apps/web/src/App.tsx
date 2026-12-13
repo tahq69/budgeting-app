@@ -13,6 +13,7 @@ import { MembersSettings } from './pages/settings/Members'
 import { ProfileSettings } from './pages/settings/Profile'
 import { RulesSettings } from './pages/settings/Rules'
 import { SettingsIndex } from './pages/settings/SettingsIndex'
+import { Savings } from './pages/Savings'
 import { Transactions } from './pages/Transactions'
 import { Setup } from './pages/Setup'
 
@@ -41,6 +42,7 @@ function AppRoutes() {
       <Route element={<Layout me={me.data} />}>
         <Route index element={<Dashboard />} />
         <Route path="debts" element={<Debts />} />
+        <Route path="savings" element={<Savings />} />
         <Route path="accounts" element={<Accounts />} />
         <Route path="transactions" element={<Transactions />} />
         <Route path="import" element={<Import />} />

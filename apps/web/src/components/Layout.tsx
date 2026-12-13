@@ -3,6 +3,7 @@ import {
   ArrowDownUp,
   CreditCard,
   LayoutDashboard,
+  Coins,
   LogOut,
   PiggyBank,
   Settings,
@@ -40,6 +41,7 @@ import { PreferencesMenu } from './PreferencesMenu'
 const NAV: { to: string; key: string; icon: LucideIcon }[] = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard },
   { to: '/debts', key: 'debts', icon: CreditCard },
+  { to: '/savings', key: 'savings', icon: PiggyBank },
   { to: '/transactions', key: 'transactions', icon: ArrowDownUp },
   { to: '/accounts', key: 'accounts', icon: Wallet },
   { to: '/import', key: 'import', icon: Upload },
@@ -91,7 +93,7 @@ function AppSidebar({ me }: { me: Me }) {
             <SidebarMenuButton size="lg" asChild>
               <NavLink to="/" onClick={close}>
                 <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
-                  <PiggyBank className="size-4" />
+                  <Coins className="size-4" />
                 </div>
                 <div className="grid flex-1 text-left leading-tight">
                   <span className="truncate font-semibold">{t('app.title')}</span>

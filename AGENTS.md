@@ -90,7 +90,8 @@ Always run `pnpm check` before you consider a change done.
   Mirrors are read-only (PATCH → 409), deleted when the source is unmarked or its import is
   undone (`services/savings.py: drop_lonely_mirrors`), and `POST /api/rules/apply` back-fills
   them for one-leg transfers marked before the rule had a target. `GET /api/reports/savings`
-  gives balance and paid in / taken out per year. Never import a statement into a pot account
+  gives balance and paid in / taken out per year; `GET /api/reports/savings/year` adds income
+  and pot payments per month for the Savings page (share of income = paid in / income). Never import a statement into a pot account
   that is fed by mirrors (it would double count).
 - **Loan payments**: Swedbank rows `Aizdevuma pamatsumma: <ref>` (principal) and
   `Uzkrātie procenti: <ref>` (interest) are parsed with `hint` = `loan_principal` /
@@ -98,7 +99,9 @@ Always run `pnpm check` before you consider a change done.
   Principal is debt repayment (not spending); interest is spending in «Проценты по долгам».
 - **Category rules**: case-insensitive "contains" (or "equals") on counterparty + description.
   Lowest `priority` wins (user rules 0, built-in 100), then lowest id. A category picked by hand
-  sets `category_locked`; rules never overwrite it.
+  sets `category_locked`; rules never overwrite it. Imports only fill empty categories;
+  "Apply rules" (`POST /api/rules/apply`) re-evaluates every unlocked transaction, so a new user
+  rule replaces a category an older or built-in rule set.
 - **Import pipeline** (`services/imports.py`): parse → skip duplicates by `(account_id,
   external_id)` → set opening balance on first import → link debt payments → match transfers
   → apply rules → compare with the statement's closing balance.
@@ -146,6 +149,9 @@ Always run `pnpm check` before you consider a change done.
 - Layout: the sidebar is `collapsible="icon"`; the header's `SidebarTrigger` (or Ctrl/Cmd+B)
   collapses it, and the state is kept in the `sidebar_state` cookie. Give every top-level
   `SidebarMenuButton` a `tooltip` so it is labelled when collapsed.
+- Charts use the shadcn `ChartContainer` (Recharts) and the categorical `--series-1..8` colours
+  in `index.css` (validated palette, light and dark), assigned in a fixed order by entity, never
+  cycled. One y-axis per chart; give each chart a table view (see the Savings page).
 - Format money with `formatMoney(cents)` and dates with `formatDate` / `formatShortDate` /
   `dateFormatter(...)`; never build `Intl` formatters with a fixed locale.
 - Server state goes through TanStack Query; invalidate the affected query keys after mutations

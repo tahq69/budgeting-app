@@ -297,6 +297,23 @@ class SavingsPot(BaseModel):
     withdrawn_cents: int  # taken out during the year (positive number)
 
 
+class SavingsMonth(BaseModel):
+    month: str  # YYYY-MM
+    income_cents: int
+    deposited_cents: int  # into savings pots, all pots together
+    withdrawn_cents: int  # out of savings pots (positive number)
+    by_pot: dict[int, int]  # account_id -> deposited
+
+
+class SavingsReport(BaseModel):
+    year: int
+    income_cents: int
+    deposited_cents: int
+    withdrawn_cents: int
+    months: list[SavingsMonth]
+    pots: list[SavingsPot]
+
+
 # --- reports ------------------------------------------------------------------
 
 

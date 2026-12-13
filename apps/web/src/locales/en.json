@@ -9,7 +9,8 @@
     "debts": "Debts",
     "import": "Import",
     "settings": "Settings",
-    "logout": "Log out"
+    "logout": "Log out",
+    "savings": "Savings"
   },
   "common": {
     "save": "Save",
@@ -225,7 +226,7 @@
     "action": "Action",
     "setCategory": "Category",
     "asTransfer": "Transfer to own account",
-    "apply": "Apply to transactions without a category",
+    "apply": "Apply rules",
     "applied_one": "{{count}} transaction updated",
     "applied_other": "{{count}} transactions updated",
     "defaults": "Built-in rules ({{count}})",
@@ -236,7 +237,8 @@
     "appliedTitle": "What the rules changed",
     "appliedHint": "Transactions that got a category or became a transfer. You can change a category under “Transactions”.",
     "targetAccount": "To account",
-    "untracked": "— account not tracked —"
+    "untracked": "— account not tracked —",
+    "applyHint": "Rules apply to every transaction except those whose category you picked by hand. Your rules win over the built-in ones."
   },
   "categories": {
     "add": "New category",
@@ -255,5 +257,26 @@
     "dark": "Dark",
     "system": "System",
     "toggleSidebar": "Collapse or expand the menu"
+  },
+  "savings": {
+    "title": "Savings",
+    "description": "How much of your income goes to savings, and into which pots.",
+    "year": "Year",
+    "deposited": "Saved in {{year}}",
+    "rateOfIncome": "Share of income",
+    "ofIncome": "of {{amount}} income",
+    "withdrawn": "Taken out of savings",
+    "withdrawnShort": "Taken out",
+    "rate": "Share of income",
+    "saved": "Saved",
+    "rateTitle": "Share of income that went to savings",
+    "rateHint": "Per month: payments into pots divided by that month's income.",
+    "byMonthTitle": "Payments by month",
+    "byMonthHint": "How much went into each pot every month.",
+    "whereTitle": "Where the savings went",
+    "whereHint": "Each pot's share of {{year}} payments",
+    "share": "{{value}} of all payments",
+    "balance": "balance {{amount}}",
+    "tableTitle": "By month"
   }
 }

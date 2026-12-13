@@ -63,7 +63,7 @@ export function Dashboard() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>{t('dashboard.savings')}</CardTitle>
+            <CardTitle><Link to="/savings" className="hover:underline">{t('dashboard.savings')}</Link></CardTitle>
             <CardDescription>{t('dashboard.savingsHint', { year })}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">

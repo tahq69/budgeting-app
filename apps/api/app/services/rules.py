@@ -40,21 +40,29 @@ def apply_rules(
     household_id: int,
     transactions: Iterable[Transaction],
     log: list[tuple[CategoryRule, Transaction]] | None = None,
+    recategorize: bool = False,
 ) -> dict[str, int]:
     """Categorise transactions that have no category yet and are not transfers or debt payments.
 
-    The first matching rule wins. Categories picked by hand are never touched. Pass `log` to get
-    every (rule, transaction) pair that was changed.
+    The first matching rule wins. Categories picked by hand are never touched. With
+    `recategorize`, categories that earlier rules set are re-evaluated too, so a new rule of the
+    user's beats an older or built-in one. Pass `log` to get every (rule, transaction) pair that
+    was changed.
     """
     rules = load_rules(db, household_id)
     stats = {"categorized": 0, "transfers": 0}
     for tx in transactions:
-        if tx.category_locked or tx.category_id or tx.transfer_id or tx.hint == "loan_principal":
+        if tx.category_locked or tx.transfer_id or tx.hint == "loan_principal":
+            continue
+        if tx.category_id and not recategorize:
             continue
         for rule in rules:
             if not rule_matches(rule, tx):
                 continue
+            if rule.action == RuleAction.category and rule.category_id == tx.category_id:
+                break  # already right
             if rule.action == RuleAction.transfer:
+                tx.category_id = None
                 transfer = Transfer(household_id=household_id, matched_by="rule")
                 db.add(transfer)
                 db.flush()

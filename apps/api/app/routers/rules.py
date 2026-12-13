@@ -59,17 +59,18 @@ def delete_rule(rule_id: int, user: CurrentUser, db: DbSession) -> None:
 
 @router.post("/apply", response_model=RuleApplyResult)
 def apply_all(user: CurrentUser, db: DbSession) -> RuleApplyResult:
-    """Run the rules over every transaction that still has no category, give earlier transfers
-    their savings-account leg when a rule now has a target, and report what each rule changed."""
+    """Run the rules over every transaction whose category was not picked by hand (so a user rule
+    beats an older or built-in one), give earlier transfers their savings-account leg when a rule
+    now has a target, and report what each rule changed."""
     txs = db.scalars(
         select(Transaction).where(
             Transaction.household_id == user.household_id,
-            Transaction.category_id.is_(None),
+            Transaction.category_locked.is_(False),
             Transaction.transfer_id.is_(None),
         )
     )
     log: list[tuple[CategoryRule, Transaction]] = []
-    stats = apply_rules(db, user.household_id, txs, log)
+    stats = apply_rules(db, user.household_id, txs, log, recategorize=True)
     stats["transfers"] += link_existing_transfers(db, user.household_id, log)
     db.commit()
     by_rule: dict[int, RuleChanges] = {}

@@ -200,6 +200,23 @@ export interface RuleApplyResult {
   changes: { rule: Rule; transactions: Transaction[] }[]
 }
 
+export interface SavingsMonth {
+  month: string
+  income_cents: number
+  deposited_cents: number
+  withdrawn_cents: number
+  by_pot: Record<string, number>
+}
+
+export interface SavingsReport {
+  year: number
+  income_cents: number
+  deposited_cents: number
+  withdrawn_cents: number
+  months: SavingsMonth[]
+  pots: SavingsPot[]
+}
+
 export interface MonthSummary {
   month: string
   income_cents: number

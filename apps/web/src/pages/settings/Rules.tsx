@@ -97,6 +97,7 @@ export function RulesSettings() {
       <Card>
         <CardHeader>
           <CardTitle>{t('rules.mine')}</CardTitle>
+          <CardDescription>{t('rules.applyHint')}</CardDescription>
           <CardAction>
             <Button variant="outline" size="sm" className="h-auto min-h-8 py-1 whitespace-normal"
               onClick={() => apply.mutate()} disabled={apply.isPending}>
