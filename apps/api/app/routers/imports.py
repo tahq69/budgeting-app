@@ -4,6 +4,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 
 from app.deps import CurrentUser, DbSession
+from app.i18n import tr
 from app.importers import ParsedStatement, StatementError, parse_statement
 from app.models import Account, ImportBatch, User
 from app.schemas import ImportBatchOut, ImportPreview, ImportResultOut
@@ -17,7 +18,7 @@ MAX_BYTES = 10 * 1024 * 1024
 async def _read(file: UploadFile) -> tuple[bytes, ParsedStatement]:
     data = await file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Файл больше 10 МБ")
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, tr("file_too_large"))
     try:
         return data, parse_statement(data)
     except StatementError as e:
@@ -27,7 +28,7 @@ async def _read(file: UploadFile) -> tuple[bytes, ParsedStatement]:
 def _account(db: DbSession, user: User, account_id: int) -> Account:
     account = db.get(Account, account_id)
     if account is None or account.household_id != user.household_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("account_not_found"))
     return account
 
 
@@ -94,6 +95,6 @@ def delete_import(batch_id: int, user: CurrentUser, db: DbSession) -> None:
     """Undo an import: remove the transactions it added."""
     batch = db.get(ImportBatch, batch_id)
     if batch is None or batch.household_id != user.household_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Import not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("import_not_found"))
     undo_import(db, batch)
     db.commit()

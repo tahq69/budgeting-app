@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { api, type Me } from '../api'
 import { ErrorAlert } from '../components/ErrorAlert'
+import { PreferencesMenu } from '../components/PreferencesMenu'
 
 export function Login() {
   const { t } = useTranslation()
@@ -53,7 +54,10 @@ export function AuthCard({ title, description, children }: {
 }) {
   const { t } = useTranslation()
   return (
-    <div className="bg-muted flex min-h-dvh items-center justify-center p-4">
+    <div className="bg-muted relative flex min-h-dvh items-center justify-center p-4">
+      <div className="absolute top-3 right-3">
+        <PreferencesMenu />
+      </div>
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardDescription>{t('app.title')}</CardDescription>

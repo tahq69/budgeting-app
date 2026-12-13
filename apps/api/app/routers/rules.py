@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
 from app.deps import CurrentUser, DbSession
+from app.i18n import tr
 from app.models import Category, CategoryRule, Household, RuleAction, Transaction
 from app.schemas import RuleCreate, RuleOut
 from app.seed import ensure_defaults
@@ -28,7 +29,7 @@ def create_rule(body: RuleCreate, user: CurrentUser, db: DbSession) -> CategoryR
     if body.action == RuleAction.category:
         cat = db.get(Category, body.category_id) if body.category_id else None
         if cat is None or cat.household_id != user.household_id:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Pick a category")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("pick_category"))
     rule = CategoryRule(
         household_id=user.household_id,
         **body.model_dump(exclude={"category_id"}),
@@ -45,7 +46,7 @@ def create_rule(body: RuleCreate, user: CurrentUser, db: DbSession) -> CategoryR
 def delete_rule(rule_id: int, user: CurrentUser, db: DbSession) -> None:
     rule = db.get(CategoryRule, rule_id)
     if rule is None or rule.household_id != user.household_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Rule not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("rule_not_found"))
     db.delete(rule)
     db.commit()
 

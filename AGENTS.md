@@ -5,8 +5,8 @@ Guide for AI coding agents (and humans) working in this repository. Read it befo
 ## What this is
 
 A self-hosted household budget app for one family (two adults sharing one budget). Priorities, in
-order: **pay off debts**, understand spending, then plan savings. UI language is **Russian**,
-currency is **EUR**, users live in Latvia (banks: **Swedbank**, **Revolut**). It runs on the owner's
+order: **pay off debts**, understand spending, then plan savings. UI is **Russian** with an
+**English** option, currency is **EUR**, users live in Latvia (banks: **Swedbank**, **Revolut**). It runs on the owner's
 PC or a Raspberry Pi (Home Assistant) and is opened from phones on the home network.
 
 ## Repository layout (monorepo)
@@ -29,10 +29,11 @@ apps/
       components/ui/   shadcn/ui components (generated; see "UI rules")
       components/      app components built from shadcn (CategorySelect, MoneyInput, ...)
       pages/           one file per screen; pages/settings/* are the settings sub-pages
-      locales/ru.json  every user-visible string
+      locales/*.json   every user-visible string (ru.json, en.json)
+      i18n.ts          i18next setup, language list, saved language
       api.ts           typed fetch client + API types
       queries.ts       shared TanStack Query hooks
-      format.ts        money/date formatting (ru-RU, EUR)
+      format.ts        money/date formatting in the UI language's locale (ru-RU / en-GB, EUR)
 packages/              shared code when there is some (pnpm workspace)
 docker/Dockerfile      one image: API + built UI on :8000
 ```
@@ -121,9 +122,21 @@ Always run `pnpm check` before you consider a change done.
   github.com/gr3enk/shadcn-ui-monthpicker, value `YYYY-MM`), never `<input type="month">`.
   Confirmations use `ConfirmDialog` (AlertDialog), never `window.confirm`. Notifications use
   `toast` from `sonner`.
-- **All user-visible text goes through i18next** (`t('...')`) with keys in `locales/ru.json`.
-  Russian plurals need `_one`, `_few`, `_many`, `_other` keys.
-- Format money with `formatMoney(cents)` and dates with `formatDate` / `formatShortDate`.
+- **All user-visible text goes through i18next** (`t('...')`). Add every key to both
+  `locales/ru.json` and `locales/en.json`. Russian plurals need `_one`, `_few`, `_many`, `_other`;
+  English needs `_one`, `_other`. The language (ru default, en) is saved in localStorage
+  (`budget-lang`) and switched from `PreferencesMenu`; the app remounts on change.
+- API error messages are translated on the server: add them to `MESSAGES` in
+  `apps/api/app/i18n.py` and raise with `tr("key")`. The web client sends `Accept-Language`.
+  Category names are household data (seeded in Russian), not translations.
+- Theme: `ThemeProvider` (`components/theme-provider.tsx`) toggles the `dark` class on `<html>`
+  (light / dark / system, saved as `budget-theme`); `index.html` applies it before React loads.
+  Use theme tokens, never fixed colours, so both themes work.
+- Layout: the sidebar is `collapsible="icon"`; the header's `SidebarTrigger` (or Ctrl/Cmd+B)
+  collapses it, and the state is kept in the `sidebar_state` cookie. Give every top-level
+  `SidebarMenuButton` a `tooltip` so it is labelled when collapsed.
+- Format money with `formatMoney(cents)` and dates with `formatDate` / `formatShortDate` /
+  `dateFormatter(...)`; never build `Intl` formatters with a fixed locale.
 - Server state goes through TanStack Query; invalidate the affected query keys after mutations
   (`accounts`, `transactions`, `summary`, `categories`, `rules`, `debts`, `imports`).
 - Imports use the `@/` alias for `src/` (shadcn convention) or relative paths within a feature.

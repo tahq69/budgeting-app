@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select, update
 
 from app.deps import CurrentUser, DbSession
+from app.i18n import tr
 from app.models import Category, CategoryRule, Household, Transaction, User
 from app.schemas import CategoryCreate, CategoryOut, CategoryUpdate
 from app.seed import ensure_defaults
@@ -27,13 +28,13 @@ def create_category(body: CategoryCreate, user: CurrentUser, db: DbSession) -> C
     if body.parent_id is not None:
         parent = db.get(Category, body.parent_id)
         if parent is None or parent.household_id != user.household_id:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown parent")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("unknown_parent"))
         if parent.kind != body.kind:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Kind must match parent")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("kind_must_match_parent"))
     category = Category(household_id=user.household_id, **body.model_dump())
     category.name = category.name.strip()
     if _conflict(db, category, category.name):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Такая категория уже есть")
+        raise HTTPException(status.HTTP_409_CONFLICT, tr("category_exists"))
     db.add(category)
     db.commit()
     return category
@@ -42,7 +43,7 @@ def create_category(body: CategoryCreate, user: CurrentUser, db: DbSession) -> C
 def _get(db: DbSession, user: User, category_id: int) -> Category:
     cat = db.get(Category, category_id)
     if cat is None or cat.household_id != user.household_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Category not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("category_not_found"))
     return cat
 
 
@@ -69,7 +70,7 @@ def update_category(
     if body.name is not None:
         name = body.name.strip()
         if _conflict(db, cat, name):
-            raise HTTPException(status.HTTP_409_CONFLICT, "Такая категория уже есть")
+            raise HTTPException(status.HTTP_409_CONFLICT, tr("category_exists"))
         cat.name = name
     if "icon" in body.model_fields_set:
         cat.icon = body.icon

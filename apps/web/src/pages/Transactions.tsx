@@ -107,16 +107,20 @@ export function Transactions() {
       <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:items-center">
         <MonthField className="col-span-2 sm:col-span-1 lg:w-56" clearable value={filters.month}
           onChange={(m) => set('month', m || 'all')} />
-        <NativeSelect className="w-full lg:w-40" value={filters.account_id} onChange={(e) => set('account', e.target.value)}>
-          <NativeSelectOption value="">{t('tx.allAccounts')}</NativeSelectOption>
-          {accounts.data?.map((a) => <NativeSelectOption key={a.id} value={a.id}>{a.name}</NativeSelectOption>)}
-        </NativeSelect>
+        <div className="lg:w-40">
+          <NativeSelect className="w-full" value={filters.account_id} onChange={(e) => set('account', e.target.value)}>
+            <NativeSelectOption value="">{t('tx.allAccounts')}</NativeSelectOption>
+            {accounts.data?.map((a) => <NativeSelectOption key={a.id} value={a.id}>{a.name}</NativeSelectOption>)}
+          </NativeSelect>
+        </div>
         <CategorySelect className="lg:w-48" categories={categories.data ?? []}
           value={filters.category_id ? Number(filters.category_id) : null}
           onChange={(id) => set('category', id ? String(id) : null)} emptyLabel={t('tx.allCategories')} />
-        <NativeSelect className="w-full lg:w-44" value={filters.kind} onChange={(e) => set('kind', e.target.value)}>
-          {KINDS.map((k) => <NativeSelectOption key={k} value={k}>{t(`tx.filter.${k}`)}</NativeSelectOption>)}
-        </NativeSelect>
+        <div className="lg:w-44">
+          <NativeSelect className="w-full" value={filters.kind} onChange={(e) => set('kind', e.target.value)}>
+            {KINDS.map((k) => <NativeSelectOption key={k} value={k}>{t(`tx.filter.${k}`)}</NativeSelectOption>)}
+          </NativeSelect>
+        </div>
         <InputGroup className="lg:w-56">
           <InputGroupAddon><Search /></InputGroupAddon>
           <InputGroupInput type="search" placeholder={t('tx.search')} defaultValue={filters.q}

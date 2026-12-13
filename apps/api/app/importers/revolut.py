@@ -8,6 +8,7 @@ import csv
 import io
 from datetime import datetime
 
+from app.i18n import tr
 from app.importers.base import ParsedRow, ParsedStatement, StatementError, row_hash, to_cents
 
 REQUIRED = {"Type", "Started Date", "Completed Date", "Description", "Amount", "Fee", "State"}
@@ -36,7 +37,7 @@ def parse(text: str) -> ParsedStatement:
             completed = _dt(rec["Completed Date"])
             started = _dt(rec["Started Date"]) if rec.get("Started Date") else completed
         except ValueError as e:
-            raise StatementError(f"Строка {line_no}: неверная дата") from e
+            raise StatementError(tr("bad_date", line=line_no)) from e
         amount = to_cents(rec["Amount"])
         fee = to_cents(rec.get("Fee") or "0")
         balance = to_cents(rec["Balance"]) if rec.get("Balance") else None

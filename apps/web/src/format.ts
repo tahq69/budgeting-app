@@ -1,29 +1,50 @@
-const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'EUR' })
-const dateFmt = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium' })
-const shortDateFmt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' })
+import { currentLocale } from './i18n'
 
-/** 123456 -> "1 234,56 €" */
+const cache = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>()
+
+function numberFmt(key: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const id = `${currentLocale()}|n|${key}`
+  let fmt = cache.get(id) as Intl.NumberFormat | undefined
+  if (!fmt) cache.set(id, (fmt = new Intl.NumberFormat(currentLocale(), options)))
+  return fmt
+}
+
+/** Intl.DateTimeFormat for the current UI language, cached per language. */
+export function dateFormatter(key: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const id = `${currentLocale()}|d|${key}`
+  let fmt = cache.get(id) as Intl.DateTimeFormat | undefined
+  if (!fmt) cache.set(id, (fmt = new Intl.DateTimeFormat(currentLocale(), options)))
+  return fmt
+}
+
+/** 123456 -> "1 234,56 €" (ru) or "€1,234.56" (en) */
 export function formatMoney(cents: number): string {
-  return money.format(cents / 100)
+  return numberFmt('money', { style: 'currency', currency: 'EUR' }).format(cents / 100)
 }
 
 export function formatDate(iso: string): string {
-  return dateFmt.format(new Date(iso))
+  return dateFormatter('medium', { dateStyle: 'medium' }).format(new Date(iso))
 }
 
-/** "30 нояб." */
+/** "30 нояб." / "30 Nov" */
 export function formatShortDate(iso: string): string {
-  return shortDateFmt.format(new Date(iso))
+  return dateFormatter('short', { day: 'numeric', month: 'short' }).format(new Date(iso))
 }
-
 /** Parses "1 234,56", "1234.56" or "-12" into cents. Returns null if it is not a number. */
 export function parseMoney(input: string): number | null {
-  const cleaned = input.replace(/[\s €]/g, '').replace(',', '.')
+  let cleaned = input.replace(/[\s €]/g, '')
+  // "1,234.56" or "1.234,56": the last separator is the decimal one, the other groups thousands
+  if (cleaned.includes(',') && cleaned.includes('.')) {
+    cleaned =
+      cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.') ? cleaned.replace(/\./g, '') : cleaned.replace(/,/g, '')
+  }
+  cleaned = cleaned.replace(',', '.')
   if (cleaned === '' || !/^-?\d+(\.\d{0,2})?$/.test(cleaned)) return null
   return Math.round(parseFloat(cleaned) * 100)
 }
 
-/** cents -> "1234,56" for an input field */
+/** cents -> "1234,56" (ru) or "1234.56" (en) for an input field */
 export function centsToInput(cents: number): string {
-  return (cents / 100).toFixed(2).replace('.', ',')
+  const text = (cents / 100).toFixed(2)
+  return currentLocale().startsWith('ru') ? text.replace('.', ',') : text
 }

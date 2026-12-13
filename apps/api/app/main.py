@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
+from app.i18n import LanguageMiddleware
 from app.routers import (
     accounts,
     auth,
@@ -29,6 +30,7 @@ def create_app() -> FastAPI:
         same_site="lax",
         https_only=settings.secure_cookies,
     )
+    app.add_middleware(LanguageMiddleware)
     for module in (auth, users, accounts, categories, debts, imports, transactions, rules, reports):
         app.include_router(module.router)
 

@@ -11,6 +11,7 @@ import io
 import re
 from datetime import date, datetime
 
+from app.i18n import tr
 from app.importers.base import ParsedRow, ParsedStatement, StatementError, row_hash, to_cents
 
 HEADER_FIRST_CELLS = {"klienta konts", "client account", "счет клиента", "счёт клиента"}
@@ -41,7 +42,7 @@ def parse(text: str) -> ParsedStatement:
         if not cells or not any(cells):
             continue
         if len(cells) < 10:
-            raise StatementError(f"Строка {line_no}: ожидалось 10+ колонок, найдено {len(cells)}")
+            raise StatementError(tr("too_few_columns", line=line_no, found=len(cells)))
         iban = iban or cells[ACCOUNT].strip() or None
         row_type = cells[ROW_TYPE].strip()
         sign = -1 if cells[DK].strip().upper() == "D" else 1

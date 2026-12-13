@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select
 
 from app.deps import CurrentUser, DbSession
+from app.i18n import tr
 from app.models import Account, Transaction, User
 from app.schemas import AccountCreate, AccountOut, AccountUpdate
 
@@ -11,7 +12,7 @@ router = APIRouter(prefix="/api/accounts", tags=["accounts"])
 def _get(db: DbSession, user: User, account_id: int) -> Account:
     account = db.get(Account, account_id)
     if account is None or account.household_id != user.household_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("account_not_found"))
     return account
 
 
@@ -20,7 +21,7 @@ def _check_owner(db: DbSession, user: User, owner_user_id: int | None) -> None:
         return
     owner = db.get(User, owner_user_id)
     if owner is None or owner.household_id != user.household_id:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown owner")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("unknown_owner"))
 
 
 def _out(account: Account, movements: int) -> AccountOut:
@@ -52,7 +53,7 @@ def create_account(body: AccountCreate, user: CurrentUser, db: DbSession) -> Acc
     if db.scalar(
         select(Account).where(Account.household_id == user.household_id, Account.name == body.name)
     ):
-        raise HTTPException(status.HTTP_409_CONFLICT, "An account with this name exists")
+        raise HTTPException(status.HTTP_409_CONFLICT, tr("account_exists"))
     account = Account(household_id=user.household_id, **body.model_dump())
     db.add(account)
     db.commit()
@@ -82,8 +83,6 @@ def update_account(
 def delete_account(account_id: int, user: CurrentUser, db: DbSession) -> None:
     account = _get(db, user, account_id)
     if db.scalar(select(func.count(Transaction.id)).where(Transaction.account_id == account.id)):
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "Account has transactions; archive it instead"
-        )
+        raise HTTPException(status.HTTP_409_CONFLICT, tr("account_has_transactions"))
     db.delete(account)
     db.commit()

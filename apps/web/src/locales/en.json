@@ -1,0 +1,247 @@
+{
+  "app": {
+    "title": "Budget"
+  },
+  "nav": {
+    "dashboard": "Overview",
+    "transactions": "Transactions",
+    "accounts": "Accounts",
+    "debts": "Debts",
+    "import": "Import",
+    "settings": "Settings",
+    "logout": "Log out"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "add": "Add",
+    "edit": "Edit",
+    "delete": "Delete",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "loading": "Loading…",
+    "error": "Something went wrong",
+    "optional": "optional",
+    "shared": "Shared"
+  },
+  "auth": {
+    "login": "Sign in",
+    "username": "Username",
+    "password": "Password",
+    "signIn": "Sign in",
+    "invalid": "Wrong username or password",
+    "setupTitle": "First run",
+    "setupHint": "Create the family's shared budget and the first user. You can add the second member later in Settings.",
+    "householdName": "Budget name",
+    "displayName": "Name",
+    "create": "Create",
+    "passwordHint": "At least 8 characters",
+    "defaultHousehold": "Family budget"
+  },
+  "dashboard": {
+    "netWorth": "Money in accounts",
+    "totalDebt": "Total debt",
+    "monthlyMinimum": "Minimum payments per month",
+    "accounts": "Accounts",
+    "debts": "Debts",
+    "noAccounts": "No accounts yet.",
+    "noDebts": "No debts yet. Add them to build a payoff plan.",
+    "month": "Month",
+    "income": "Income",
+    "expense": "Spending",
+    "principal": "Debt repaid",
+    "left": "Left over",
+    "noData": "No transactions this month.",
+    "uncategorized_one": "{{count}} transaction without a category",
+    "uncategorized_other": "{{count}} transactions without a category"
+  },
+  "accounts": {
+    "title": "Accounts",
+    "new": "New account",
+    "name": "Name",
+    "type": "Type",
+    "institution": "Bank",
+    "identifier": "IBAN or number",
+    "owner": "Owner",
+    "openingBalance": "Opening balance",
+    "balance": "Balance",
+    "archived": "Archived",
+    "types": {
+      "checking": "Current account",
+      "card": "Card / e-money",
+      "savings": "Savings",
+      "investment": "Investments",
+      "cash": "Cash",
+      "loan": "Loan"
+    },
+    "deleteTitle": "Delete account “{{name}}”?",
+    "deleteHint": "An account with transactions can't be deleted, but you can archive it."
+  },
+  "debts": {
+    "title": "Debts",
+    "new": "New debt",
+    "name": "Name",
+    "kind": "Kind",
+    "lender": "Lender",
+    "reference": "Contract number",
+    "referenceHint": "As it appears in the bank statement, e.g. 25-000000-PK",
+    "originalAmount": "Loan amount",
+    "currentBalance": "Current balance",
+    "balanceAsOf": "Balance as of",
+    "rate": "Annual rate, %",
+    "minimumPayment": "Monthly payment",
+    "paymentDay": "Payment day",
+    "paid": "Paid off",
+    "closed": "Closed",
+    "kinds": {
+      "loan": "Loan",
+      "mortgage": "Mortgage",
+      "credit_card": "Credit card",
+      "leasing": "Leasing",
+      "personal": "Personal debt",
+      "other": "Other"
+    },
+    "deleteTitle": "Delete debt “{{name}}”?",
+    "deleteHint": "Its payments stay in transactions but will no longer be linked to the debt.",
+    "perMonth": "/mo"
+  },
+  "settings": {
+    "title": "Settings",
+    "sections": {
+      "rules": {
+        "title": "Category rules",
+        "description": "How transactions get a category automatically or count as a transfer to your own account. Your rules win over the built-in ones."
+      },
+      "categories": {
+        "title": "Categories",
+        "description": "Spending and income categories. Rename them, add subcategories or delete the ones you don't need."
+      },
+      "members": {
+        "title": "Budget members",
+        "description": "Who can sign in and manage this shared budget."
+      },
+      "profile": {
+        "title": "Profile",
+        "description": "Your sign-in details and password."
+      }
+    },
+    "addMember": "Add member",
+    "changePassword": "Change password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "passwordChanged": "Password changed",
+    "memberAdded": "Member added"
+  },
+  "import": {
+    "title": "Import statements",
+    "hint": "Upload a Swedbank or Revolut CSV statement. Uploading the same period again is safe: transactions already imported are skipped.",
+    "choose": "Choose or drop a CSV file",
+    "bank": "Bank",
+    "period": "Period",
+    "rows": "Transactions",
+    "new_one": "{{count}} new",
+    "new_other": "{{count}} new",
+    "account": "Import into account",
+    "pickAccount": "— choose an account —",
+    "noAccounts": "Create an account first:",
+    "run": "Import",
+    "done": "Import finished",
+    "history": "Import history",
+    "added_one": "+{{count}} transaction",
+    "added_other": "+{{count}} transactions",
+    "undo": "Undo",
+    "undoConfirm": "Delete all transactions added by this import?",
+    "r": {
+      "imported_one": "{{count}} transaction added",
+      "imported_other": "{{count}} transactions added",
+      "duplicates_one": "{{count}} was already imported",
+      "duplicates_other": "{{count}} were already imported",
+      "ignored_one": "{{count}} cancelled transaction skipped",
+      "ignored_other": "{{count}} cancelled transactions skipped",
+      "categorized_one": "{{count}} got a category from rules",
+      "categorized_other": "{{count}} got a category from rules",
+      "matched_one": "{{count}} transfer between your accounts found",
+      "matched_other": "{{count}} transfers between your accounts found",
+      "byRule_one": "{{count}} transfer to your own accounts (Krājrīks, investments)",
+      "byRule_other": "{{count}} transfers to your own accounts (Krājrīks, investments)",
+      "debts_one": "{{count}} payment linked to a debt",
+      "debts_other": "{{count}} payments linked to debts",
+      "reconciled": "Balance matches the statement: {{amount}}",
+      "mismatch": "The statement says {{statement}}, the app shows {{app}}. Check the account's opening balance.",
+      "unknownLoans": "The statement has loan payments for {{refs}}. Add it under “Debts” with this contract number and the payments will link automatically.",
+      "review_one": "Review {{count}} transaction without a category",
+      "review_other": "Review {{count}} transactions without a category"
+    },
+    "historyHint": "Undo deletes every transaction added by that import."
+  },
+  "tx": {
+    "noCategory": "No category",
+    "kinds": {
+      "expense": "Spending",
+      "income": "Income"
+    },
+    "category": "Category",
+    "month": "Month",
+    "allAccounts": "All accounts",
+    "allCategories": "All categories",
+    "search": "Search",
+    "onlyUncategorized": "Only without a category",
+    "filter": {
+      "all": "All transactions",
+      "spending": "Spending",
+      "income": "Income",
+      "transfers": "Transfers",
+      "debt": "Debt payments"
+    },
+    "count_one": "{{count}} transaction",
+    "count_other": "{{count}} transactions",
+    "transfer": "Transfer between accounts",
+    "debtPayment": "Debt repayment",
+    "loanUnlinked": "Loan repayment (debt not added)",
+    "fee": "fee",
+    "notTransfer": "Not a transfer",
+    "markTransfer": "Transfer to my own account",
+    "markTransferAlways": "Transfer to my own account — always for this payee",
+    "empty": "No transactions found",
+    "more": "Show more",
+    "ruleSuggest": "Always use this category for “{{name}}”?",
+    "ruleYes": "Yes, always",
+    "actions": "Actions",
+    "similarUpdated_one": "{{count}} more similar transaction got the category",
+    "similarUpdated_other": "{{count}} more similar transactions got the category",
+    "allMonths": "All months",
+    "searchCategory": "Find a category…",
+    "noCategoryFound": "No category found"
+  },
+  "rules": {
+    "pattern": "Text contains",
+    "action": "Action",
+    "setCategory": "Category",
+    "asTransfer": "Transfer to own account",
+    "apply": "Apply to transactions without a category",
+    "applied_one": "{{count}} transaction updated",
+    "applied_other": "{{count}} transactions updated",
+    "defaults": "Built-in rules ({{count}})",
+    "mine": "Your rules",
+    "none": "None yet. Add a rule here, or press “Yes, always” after picking a category in transactions.",
+    "defaultsHint": "Common Latvian shops, fuel stations, utilities and bank operations.",
+    "show": "Show"
+  },
+  "categories": {
+    "add": "New category",
+    "addSub": "subcategory",
+    "name": "Name",
+    "used": "Transactions in this category",
+    "confirmDelete": "Transactions in this category ({{count}}) will be left without a category.",
+    "confirmRootDelete": "Subcategories are deleted too. Their transactions will be left without a category and their rules deleted.",
+    "deleteTitle": "Delete “{{name}}”?"
+  },
+  "prefs": {
+    "language": "Language",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "toggleSidebar": "Collapse or expand the menu"
+  }
+}

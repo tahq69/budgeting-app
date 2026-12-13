@@ -1,3 +1,5 @@
+import i18n from './i18n'
+
 export type AccountType = 'checking' | 'card' | 'savings' | 'investment' | 'cash' | 'loan'
 export type DebtKind = 'loan' | 'mortgage' | 'credit_card' | 'leasing' | 'personal' | 'other'
 
@@ -63,7 +65,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const res = await fetch(`/api${path}`, {
     method,
     credentials: 'same-origin',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    headers: {
+      'Accept-Language': i18n.resolvedLanguage ?? 'ru',
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (!res.ok) {
@@ -190,7 +195,12 @@ export interface MonthSummary {
 
 /** Multipart upload (statement files). */
 export async function upload<T>(path: string, form: FormData): Promise<T> {
-  const res = await fetch(`/api${path}`, { method: 'POST', body: form, credentials: 'same-origin' })
+  const res = await fetch(`/api${path}`, {
+    method: 'POST',
+    body: form,
+    credentials: 'same-origin',
+    headers: { 'Accept-Language': i18n.resolvedLanguage ?? 'ru' },
+  })
   if (!res.ok) {
     let detail = res.statusText
     try {

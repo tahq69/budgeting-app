@@ -70,3 +70,12 @@ def test_change_password(authed):
         ).status_code
         == 200
     )
+
+
+def test_error_messages_follow_accept_language(client):
+    ru = client.get("/api/accounts", headers={"Accept-Language": "ru"})
+    en = client.get("/api/accounts", headers={"Accept-Language": "en-GB,en;q=0.9"})
+    default = client.get("/api/accounts", headers={"Accept-Language": "de"})
+    assert ru.json()["detail"] == "Нужно войти"
+    assert en.json()["detail"] == "Not signed in"
+    assert default.json()["detail"] == "Нужно войти"

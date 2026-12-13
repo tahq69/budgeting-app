@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
 from app.deps import CurrentUser, DbSession
+from app.i18n import tr
 from app.models import Debt, Transaction, User
 from app.schemas import DebtCreate, DebtOut, DebtUpdate
 from app.services.matching import link_debt_payments
@@ -12,7 +13,7 @@ router = APIRouter(prefix="/api/debts", tags=["debts"])
 def _get(db: DbSession, user: User, debt_id: int) -> Debt:
     debt = db.get(Debt, debt_id)
     if debt is None or debt.household_id != user.household_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Debt not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("debt_not_found"))
     return debt
 
 

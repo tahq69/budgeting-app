@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes } from 'react-router'
 import { Spinner } from '@/components/ui/spinner'
 import { useMe, useSetupStatus } from './auth'
@@ -15,7 +16,13 @@ import { SettingsIndex } from './pages/settings/SettingsIndex'
 import { Transactions } from './pages/Transactions'
 import { Setup } from './pages/Setup'
 
+/** Remounts the app when the language changes so every formatted number and date follows it. */
 export default function App() {
+  const { i18n } = useTranslation()
+  return <AppRoutes key={i18n.resolvedLanguage} />
+}
+
+function AppRoutes() {
   const setup = useSetupStatus()
   const me = useMe()
 

@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
+from app.i18n import tr
+
 
 class StatementError(ValueError):
     """The file is not a statement we can read. The message is shown to the user."""
@@ -53,7 +55,7 @@ def to_cents(text: str) -> int:
     try:
         return int((Decimal(cleaned) * 100).to_integral_value())
     except InvalidOperation as e:
-        raise StatementError(f"Не удалось прочитать сумму: {text!r}") from e
+        raise StatementError(tr("bad_amount", value=repr(text))) from e
 
 
 def row_hash(*parts: object) -> str:
@@ -66,4 +68,4 @@ def decode(data: bytes) -> str:
             return data.decode(encoding)
         except UnicodeDecodeError:
             continue
-    raise StatementError("Неизвестная кодировка файла")
+    raise StatementError(tr("file_unknown_encoding"))

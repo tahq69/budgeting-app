@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import case, func, or_, select
 
 from app.deps import CurrentUser, DbSession
+from app.i18n import tr
 from app.models import (
     Category,
     CategoryRule,
@@ -28,7 +29,7 @@ def month_range(month: str) -> tuple[date, date]:
         year, mon = (int(p) for p in month.split("-"))
         start = date(year, mon, 1)
     except ValueError as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "month must be YYYY-MM") from e
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("bad_month")) from e
     end = date(year + (mon == 12), mon % 12 + 1, 1)
     return start, end
 
@@ -36,7 +37,7 @@ def month_range(month: str) -> tuple[date, date]:
 def _get(db: DbSession, user: User, tx_id: int) -> Transaction:
     tx = db.get(Transaction, tx_id)
     if tx is None or tx.household_id != user.household_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Transaction not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("transaction_not_found"))
     return tx
 
 
@@ -140,7 +141,7 @@ def update_transaction(
         if body.category_id is not None:
             cat = db.get(Category, body.category_id)
             if cat is None or cat.household_id != user.household_id:
-                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown category")
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("unknown_category"))
             if tx.transfer_id is not None:
                 _unlink(db, tx.transfer_id)
         tx.category_id = body.category_id
@@ -195,7 +196,7 @@ def link_transfer(body: TransferLink, user: CurrentUser, db: DbSession) -> dict[
     """Link two transactions as one move between own accounts."""
     a, b = (_get(db, user, i) for i in body.transaction_ids)
     if a.account_id == b.account_id:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Pick two different accounts")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("pick_two_accounts"))
     for tx in (a, b):
         if tx.transfer_id is not None:
             _unlink(db, tx.transfer_id)
@@ -214,7 +215,7 @@ def link_transfer(body: TransferLink, user: CurrentUser, db: DbSession) -> dict[
 def unlink_transfer(transfer_id: int, user: CurrentUser, db: DbSession) -> None:
     transfer = db.get(Transfer, transfer_id)
     if transfer is None or transfer.household_id != user.household_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Transfer not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("transfer_not_found"))
     for leg in db.scalars(select(Transaction).where(Transaction.transfer_id == transfer_id)):
         leg.category_locked = True
     _unlink(db, transfer_id)

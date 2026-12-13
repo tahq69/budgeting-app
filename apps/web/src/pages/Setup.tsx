@@ -12,7 +12,7 @@ export function Setup() {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [form, setForm] = useState({
-    household_name: 'Семейный бюджет',
+    household_name: t('auth.defaultHousehold'),
     display_name: '',
     username: '',
     password: '',
