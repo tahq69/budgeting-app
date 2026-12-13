@@ -142,6 +142,7 @@ Always run `pnpm check` before you consider a change done.
 - Server state goes through TanStack Query; invalidate the affected query keys after mutations
   (`accounts`, `transactions`, `summary`, `categories`, `rules`, `debts`, `imports`).
 - Imports use the `@/` alias for `src/` (shadcn convention) or relative paths within a feature.
+- Page content is left-aligned next to the sidebar (max-w-6xl, never mx-auto centred).
 - Every screen must work at phone width (≈390px): the sidebar becomes a sheet behind the
   header's menu button.
 

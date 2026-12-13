@@ -65,7 +65,7 @@ export function Layout({ me }: { me: Me }) {
           <span className="flex-1 truncate font-medium">{current ? t(`nav.${current.key}`) : t('app.title')}</span>
           <PreferencesMenu />
         </header>
-        <main className="mx-auto w-full max-w-6xl p-4 md:p-8">
+        <main className="w-full max-w-6xl p-4 md:p-8">
           <Outlet />
         </main>
       </SidebarInset>
