@@ -115,6 +115,8 @@ Always run `pnpm check` before you consider a change done.
   `src/index.css` (`bg-background`, `text-muted-foreground`, ...). App-specific tokens:
   `text-positive` / `text-negative` for money in/out, `warning` for "needs attention".
 - Long pickers (categories, accounts) use `NativeSelect` so phones get the native picker.
+  Month selection uses `MonthField` (Popover + the third-party shadcn `MonthPicker` from
+  github.com/gr3enk/shadcn-ui-monthpicker, value `YYYY-MM`), never `<input type="month">`.
   Confirmations use `ConfirmDialog` (AlertDialog), never `window.confirm`. Notifications use
   `toast` from `sonner`.
 - **All user-visible text goes through i18next** (`t('...')`) with keys in `locales/ru.json`.

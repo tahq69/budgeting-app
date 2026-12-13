@@ -15,7 +15,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty'
-import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -23,6 +22,7 @@ import { cn } from '@/lib/utils'
 import { api, type Transaction, type TransactionPage } from '../api'
 import { CategorySelect } from '../components/CategorySelect'
 import { ErrorAlert } from '../components/ErrorAlert'
+import { MonthField } from '../components/MonthField'
 import { PageHeader } from '../components/PageHeader'
 import { formatMoney, formatShortDate } from '../format'
 import { currentMonth, useAccounts, useCategories } from '../queries'
@@ -39,7 +39,9 @@ export function Transactions() {
   const categories = useCategories()
   const [limit, setLimit] = useState(PAGE)
 
-  const month = params.get('month') ?? (params.has('uncategorized') ? '' : currentMonth())
+  // No month param = current month (or all months for the uncategorized review); 'all' = no month filter.
+  const monthParam = params.get('month') ?? (params.has('uncategorized') ? 'all' : currentMonth())
+  const month = monthParam === 'all' ? '' : monthParam
   const filters = {
     month,
     account_id: params.get('account') ?? '',
@@ -52,7 +54,7 @@ export function Transactions() {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
     else next.delete(key)
-    if (key !== 'month' && !next.has('month')) next.set('month', month)
+    if (key !== 'month' && !next.has('month')) next.set('month', monthParam)
     setParams(next, { replace: true })
     setLimit(PAGE)
   }
@@ -103,8 +105,8 @@ export function Transactions() {
       <PageHeader title={t('nav.transactions')} />
 
       <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:items-center">
-        <Input type="month" className="lg:w-40" value={filters.month} aria-label={t('tx.month')}
-          onChange={(e) => set('month', e.target.value)} />
+        <MonthField className="col-span-2 sm:col-span-1 lg:w-56" clearable value={filters.month}
+          onChange={(m) => set('month', m || 'all')} />
         <NativeSelect className="w-full lg:w-40" value={filters.account_id} onChange={(e) => set('account', e.target.value)}>
           <NativeSelectOption value="">{t('tx.allAccounts')}</NativeSelectOption>
           {accounts.data?.map((a) => <NativeSelectOption key={a.id} value={a.id}>{a.name}</NativeSelectOption>)}

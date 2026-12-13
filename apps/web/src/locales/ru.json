@@ -233,7 +233,8 @@
     "similarUpdated_one": "Ещё {{count}} похожая операция получила категорию",
     "similarUpdated_few": "Ещё {{count}} похожие операции получили категорию",
     "similarUpdated_many": "Ещё {{count}} похожих операций получили категорию",
-    "similarUpdated_other": "Ещё {{count}} похожие операции получили категорию"
+    "similarUpdated_other": "Ещё {{count}} похожие операции получили категорию",
+    "allMonths": "Все месяцы"
   },
   "rules": {
     "pattern": "Текст содержит",

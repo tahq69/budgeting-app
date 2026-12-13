@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
 import { api, type MonthSummary } from '../api'
 import { formatMoney } from '../format'
+import { MonthField } from './MonthField'
 import { currentMonth, rootCategoryId, useCategories } from '../queries'
 
 export function MonthSummaryCard() {
@@ -38,8 +38,7 @@ export function MonthSummaryCard() {
       <CardHeader>
         <CardTitle>{t('dashboard.month')}</CardTitle>
         <CardAction>
-          <Input type="month" className="h-8 w-40" value={month}
-            onChange={(e) => e.target.value && setMonth(e.target.value)} />
+          <MonthField className="w-48" value={month} onChange={(m) => m && setMonth(m)} />
         </CardAction>
       </CardHeader>
       {s && (
