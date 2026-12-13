@@ -4,10 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
-import { api, type Debt, type PayoffPlan, type SavingsPot } from '../api'
+import { api, type Debt, type PayoffPlan, type RecurringReport, type SavingsPot } from '../api'
 import { MonthSummaryCard } from '../components/MonthSummaryCard'
 import { PageHeader } from '../components/PageHeader'
-import { formatMoney, formatMonth } from '../format'
+import { formatMoney, formatMonth, formatShortDate } from '../format'
 import { useAccounts } from '../queries'
 
 export function Dashboard() {
@@ -15,6 +15,10 @@ export function Dashboard() {
   const accounts = useAccounts()
   const debts = useQuery({ queryKey: ['debts'], queryFn: () => api.get<Debt[]>('/debts') })
   const plan = useQuery({ queryKey: ['debts', 'plan'], queryFn: () => api.get<PayoffPlan>('/debts/plan') })
+  const recurring = useQuery({ queryKey: ['recurring', 'current'], queryFn: () => api.get<RecurringReport>('/recurring') })
+  const upcoming = (recurring.data?.items ?? [])
+    .filter((i) => !i.hidden && (i.month.status === 'due' || i.month.status === 'overdue'))
+    .sort((a, b) => (a.month.next_on ?? '').localeCompare(b.month.next_on ?? ''))
   const chosen = plan.data?.strategies.find((r) => r.strategy === plan.data?.strategy)
   const [year] = useState(() => new Date().getFullYear())
   const savings = useQuery({
@@ -95,6 +99,31 @@ export function Dashboard() {
             )}
           </CardContent>
         </Card>
+        {recurring.data && recurring.data.items.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle><Link to="/recurring" className="hover:underline">{t('dashboard.recurring')}</Link></CardTitle>
+              <CardDescription>
+                {recurring.data.remaining_cents > 0
+                  ? t('dashboard.recurringLeft', { amount: formatMoney(recurring.data.remaining_cents) })
+                  : t('dashboard.recurringDone')}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {upcoming.slice(0, 5).map((i) => (
+                <div key={i.key} className="flex justify-between gap-2 text-sm">
+                  <span className="min-w-0 truncate">
+                    <span className={i.month.status === 'overdue' ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}>
+                      {formatShortDate(i.month.next_on!)}
+                    </span>{' '}
+                    {i.name}
+                  </span>
+                  <span className="font-medium tabular-nums">{formatMoney(i.month.remaining_cents)}</span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardHeader>
             <CardTitle><Link to="/accounts" className="hover:underline">{t('dashboard.accounts')}</Link></CardTitle>

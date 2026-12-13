@@ -10,7 +10,8 @@
     "import": "Import",
     "settings": "Settings",
     "logout": "Log out",
-    "savings": "Savings"
+    "savings": "Savings",
+    "recurring": "Recurring"
   },
   "common": {
     "save": "Save",
@@ -62,7 +63,10 @@
     "depositedIn": "+{{amount}} in {{year}}",
     "withdrawn": "{{amount}} taken out",
     "total": "Total",
-    "debtFree": "Debt-free"
+    "debtFree": "Debt-free",
+    "recurring": "Recurring payments",
+    "recurringLeft": "Still to pay this month: {{amount}}",
+    "recurringDone": "Everything for this month is paid"
   },
   "accounts": {
     "title": "Accounts",
@@ -350,5 +354,48 @@
     "share": "{{value}} of all payments",
     "balance": "balance {{amount}}",
     "tableTitle": "By month"
+  },
+  "recurring": {
+    "title": "Recurring payments",
+    "description": "Subscriptions, bills, loans and contributions that repeat in your statements: what is already paid this month and what is still to come.",
+    "emptyTitle": "No recurring payments yet",
+    "empty": "They appear once the statements have at least three payments to the same payee at a regular interval (a week, a month, a quarter).",
+    "expected": "Total this month",
+    "paid": "Paid already",
+    "remaining": "Still to pay",
+    "thisMonth": "This month",
+    "thisMonthHint": "Overdue and upcoming first, then the ones already paid.",
+    "nothing": "No recurring payments this month.",
+    "otherMonths": "In other months",
+    "otherMonthsHint": "Quarterly payments that are not due this month.",
+    "ended": "Ended",
+    "endedHint": "They used to repeat but there has been no payment for a while.",
+    "hidden": "Hidden",
+    "hiddenHint": "You hid these: they are not counted in the totals.",
+    "kinds": {
+      "bill": "Bill",
+      "loan": "Loan",
+      "savings": "Savings",
+      "transfer": "Transfer"
+    },
+    "cadence": {
+      "weekly": "Every week",
+      "monthly": "Every month",
+      "quarterly": "Every quarter"
+    },
+    "everyMonth": "Monthly, on the {{day}}",
+    "status": {
+      "paid": "Paid {{date}}",
+      "due": "Due {{date}}",
+      "overdue": "Was due {{date}}",
+      "next": "Next {{date}}",
+      "last": "Last {{date}}"
+    },
+    "showTransactions": "Show transactions",
+    "rename": "Rename",
+    "hide": "Hide",
+    "unhide": "Show again",
+    "name": "Name",
+    "nameHint": "Empty: as in the statement (“{{name}}”)."
   }
 }

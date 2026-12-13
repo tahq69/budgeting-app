@@ -13,6 +13,7 @@ from app.routers import (
     categories,
     debts,
     imports,
+    recurring,
     reports,
     rules,
     transactions,
@@ -31,7 +32,18 @@ def create_app() -> FastAPI:
         https_only=settings.secure_cookies,
     )
     app.add_middleware(LanguageMiddleware)
-    for module in (auth, users, accounts, categories, debts, imports, transactions, rules, reports):
+    for module in (
+        auth,
+        users,
+        accounts,
+        categories,
+        debts,
+        imports,
+        transactions,
+        rules,
+        reports,
+        recurring,
+    ):
         app.include_router(module.router)
 
     @app.get("/api/health")

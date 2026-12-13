@@ -100,6 +100,15 @@ Always run `pnpm check` before you consider a change done.
   payment day, rate (first year's interest / balance) and payment (next instalment). The payoff
   simulation then uses each month's scheduled principal + interest scaled by actual/scheduled
   balance, so "minimum" reproduces the bank's schedule exactly and extra payments cut interest.
+- **Recurring payments** (`services/recurring.py`, `GET /api/recurring?month=`, `PUT
+  /api/recurring/override`, `pages/Recurring.tsx`): detected, not stored. Outgoing rows (not
+  mirrors, not inside pots) grouped by `payment_key` (counterparty + description without
+  digit-bearing tokens; loans by contract number), one payment per group per day; recurring when
+  ≥3 payments and ≥75% of gaps fit weekly/monthly/quarterly (a skipped period counts). Active while
+  the last payment is under two periods old. `month_status` steps from the last payment to the
+  month's expected dates and matches payments within the cadence tolerance → paid/due/overdue.
+  A loan with a bank schedule uses that month's instalment. Overrides (rename, hide) are keyed by
+  the group key in `recurring_overrides`.
 - **Savings pots**: accounts of type `savings` / `investment` without statements of their own
   (pension 3rd pillar, a child's savings). A transfer rule with `target_account_id` (or a manual
   "transfer to savings" in Operations) adds a **mirror leg** there: a transaction with
@@ -220,5 +229,5 @@ Always run `pnpm check` before you consider a change done.
 
 1. Foundation ✅  2. Statement imports, rules, transfer matching ✅
 3. Debt payoff plans ✅ (snowball / avalanche / minimum-only, extra per month, payoff dates)
-4. Savings pots fed by transfer rules ✅; still to do: monthly category budgets, savings goals,
-   Home Assistant add-on packaging
+4. Savings pots fed by transfer rules ✅; recurring payments ✅. Still to do: savings goals,
+   Home Assistant add-on packaging. Monthly category budgets are not wanted (user decision).

@@ -290,3 +290,42 @@ export async function upload<T>(path: string, form: FormData): Promise<T> {
   }
   return (await res.json()) as T
 }
+
+export type RecurringStatus = 'paid' | 'due' | 'overdue' | 'none'
+
+export interface RecurringItem {
+  key: string
+  name: string
+  detected_name: string
+  cadence: 'weekly' | 'monthly' | 'quarterly'
+  kind: 'bill' | 'loan' | 'savings' | 'transfer'
+  amount_cents: number
+  amount_varies: boolean
+  account_id: number
+  category_id: number | null
+  debt_id: number | null
+  day_of_month: number | null
+  payments_count: number
+  last_paid_on: string
+  last_amount_cents: number
+  first_paid_on: string
+  active: boolean
+  hidden: boolean
+  next_due: string | null
+  month: {
+    status: RecurringStatus
+    expected_cents: number
+    paid_cents: number
+    remaining_cents: number
+    next_on: string | null
+    paid_on: string[]
+  }
+}
+
+export interface RecurringReport {
+  month: string
+  items: RecurringItem[]
+  expected_cents: number
+  paid_cents: number
+  remaining_cents: number
+}
