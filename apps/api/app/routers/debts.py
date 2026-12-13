@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session
 
 from app.deps import CurrentUser, DbSession
 from app.i18n import tr
-from app.models import Debt, Household, Transaction, User
+from app.importers import StatementError
+from app.importers.loan_schedule import parse_schedule
+from app.models import Debt, DebtScheduleEntry, Household, Transaction, User
 from app.schemas import (
     DebtCreate,
     DebtOut,
@@ -16,6 +18,9 @@ from app.schemas import (
     PayoffPlan,
     PayoffSettings,
     PayoffStrategyResult,
+    ScheduleEntryOut,
+    ScheduleImport,
+    ScheduleImportResult,
 )
 from app.services import payoff
 from app.services.matching import link_debt_payments
@@ -32,7 +37,11 @@ def _get(db: DbSession, user: User, debt_id: int) -> Debt:
 
 def _out(db: Session, debt: Debt) -> DebtOut:
     return DebtOut.model_validate(debt).model_copy(
-        update={"estimated_balance_cents": payoff.estimated_balance(db, debt)}
+        update={
+            "estimated_balance_cents": payoff.estimated_balance(db, debt),
+            "schedule_rows": len(debt.schedule),
+            "schedule_end": debt.schedule[-1].due_on if debt.schedule else None,
+        }
     )
 
 
@@ -106,4 +115,38 @@ def delete_debt(debt_id: int, user: CurrentUser, db: DbSession) -> None:
     for tx in db.scalars(select(Transaction).where(Transaction.debt_id == debt.id)):
         tx.debt_id = None
     db.delete(debt)
+    db.commit()
+
+
+@router.get("/{debt_id}/schedule", response_model=list[ScheduleEntryOut])
+def get_schedule(debt_id: int, user: CurrentUser, db: DbSession) -> list[DebtScheduleEntry]:
+    return list(_get(db, user, debt_id).schedule)
+
+
+@router.post("/{debt_id}/schedule", response_model=ScheduleImportResult)
+def import_schedule(
+    debt_id: int, body: ScheduleImport, user: CurrentUser, db: DbSession
+) -> ScheduleImportResult:
+    """Replace the debt's schedule with a pasted one and take balance, rate and payment from it."""
+    debt = _get(db, user, debt_id)
+    try:
+        rows = parse_schedule(body.text)
+    except StatementError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+    payoff.apply_schedule(db, debt, rows, date.today())
+    db.commit()
+    db.refresh(debt)
+    return ScheduleImportResult(
+        debt=_out(db, debt),
+        rows=len(rows),
+        first_due=rows[0].due_on,
+        last_due=rows[-1].due_on,
+        total_interest_cents=sum(r.interest_cents for r in rows),
+    )
+
+
+@router.delete("/{debt_id}/schedule", status_code=status.HTTP_204_NO_CONTENT)
+def delete_schedule(debt_id: int, user: CurrentUser, db: DbSession) -> None:
+    debt = _get(db, user, debt_id)
+    debt.schedule.clear()
     db.commit()

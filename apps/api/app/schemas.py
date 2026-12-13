@@ -163,6 +163,28 @@ class DebtOut(ORM, DebtBase):
     is_closed: bool
     # Balance today: the "as of" balance minus principal paid by linked bank rows since then.
     estimated_balance_cents: int | None = None
+    # The lender's repayment schedule, when one was imported.
+    schedule_rows: int = 0
+    schedule_end: date | None = None
+
+
+class ScheduleImport(BaseModel):
+    text: str = Field(min_length=1, max_length=1_000_000)
+
+
+class ScheduleEntryOut(ORM):
+    due_on: date
+    opening_balance_cents: int
+    principal_cents: int
+    interest_cents: int
+
+
+class ScheduleImportResult(BaseModel):
+    debt: "DebtOut"
+    rows: int
+    first_due: date
+    last_due: date
+    total_interest_cents: int
 
 
 PayoffStrategy = Literal["minimum", "snowball", "avalanche"]

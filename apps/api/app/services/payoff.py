@@ -9,16 +9,21 @@ baseline: only the minimums, nothing rolls over.
 
 The starting balance is the debt's balance on its "as of" date minus the principal paid by linked
 bank payments since then, so the plan follows imported statements.
+
+A debt with a lender's repayment schedule (`debt_schedule`) follows it instead: each month's
+minimum is that instalment's principal plus its interest, the interest scaled by how far the
+balance is below the scheduled one (so paying extra lowers it). Without extra money the plan
+reproduces the bank's schedule to the cent.
 """
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Debt, Transaction
+from app.models import Debt, DebtScheduleEntry, Transaction
 
 Strategy = Literal["minimum", "snowball", "avalanche"]
 STRATEGIES: tuple[Strategy, ...] = ("minimum", "snowball", "avalanche")
@@ -32,6 +37,8 @@ class PlanDebt:
     balance_cents: int
     annual_rate_pct: float
     minimum_payment_cents: int
+    # "YYYY-MM" -> (balance before, principal, interest) from the lender's schedule
+    schedule: dict[str, tuple[int, int, int]] = field(default_factory=dict)
 
 
 @dataclass
@@ -79,6 +86,7 @@ def plan_debts(db: Session, household_id: int) -> list[PlanDebt]:
     for d in debts:
         balance = estimated_balance(db, d)
         if balance > 0:
+            entries = db.scalars(select(DebtScheduleEntry).where(DebtScheduleEntry.debt_id == d.id))
             out.append(
                 PlanDebt(
                     id=d.id,
@@ -86,6 +94,14 @@ def plan_debts(db: Session, household_id: int) -> list[PlanDebt]:
                     balance_cents=balance,
                     annual_rate_pct=float(d.annual_rate_pct or 0),
                     minimum_payment_cents=d.minimum_payment_cents,
+                    schedule={
+                        e.due_on.strftime("%Y-%m"): (
+                            e.opening_balance_cents,
+                            e.principal_cents,
+                            e.interest_cents,
+                        )
+                        for e in entries
+                    },
                 )
             )
     return out
@@ -117,20 +133,34 @@ def simulate(
     balance = {d.id: d.balance_cents for d in debts}
     interest = {d.id: 0 for d in debts}
     payoff: dict[int, int] = {}
-    budget = sum(d.minimum_payment_cents for d in debts) + extra_cents
     totals: list[int] = []
     paid_total = 0
     month = 0
     while any(balance.values()) and month < MAX_MONTHS:
         month += 1
+        key = _month(start, month)
+        due: dict[int, int] = {}  # this month's minimum per debt
+        budget = extra_cents  # the same as if no debt had been paid off early
         for d in debts:
-            if balance[d.id] > 0:
+            entry = d.schedule.get(key)
+            if entry:
+                opening, principal, scheduled_interest = entry
+                budget += principal + scheduled_interest
+            else:
+                budget += d.minimum_payment_cents
+            if balance[d.id] <= 0:
+                continue
+            if entry and opening > 0:
+                charge = round(scheduled_interest * balance[d.id] / opening)
+                due[d.id] = principal + charge
+            else:
                 charge = round(balance[d.id] * d.annual_rate_pct / 1200)
-                balance[d.id] += charge
-                interest[d.id] += charge
+                due[d.id] = d.minimum_payment_cents
+            balance[d.id] += charge
+            interest[d.id] += charge
         paid_now = 0
         for d in debts:
-            pay = min(d.minimum_payment_cents, balance[d.id])
+            pay = min(due.get(d.id, 0), balance[d.id])
             balance[d.id] -= pay
             paid_now += pay
         if strategy != "minimum":
@@ -170,3 +200,37 @@ def simulate(
         debts=sorted(outcomes, key=lambda o: o.order),
         balances=totals,
     )
+
+
+def apply_schedule(db: Session, debt: Debt, rows: list, today: date) -> None:
+    """Store the lender's schedule and take the debt's numbers from it.
+
+    The first row's balance is what was owed before that instalment, so it becomes the balance as
+    of the day before; linked payments after that date are subtracted as usual. The rate is the
+    average of the first year's interest (banks count actual days, so months differ), and the
+    monthly payment is the next instalment due after `today`.
+    """
+    debt.schedule.clear()
+    db.flush()
+    for r in rows:
+        debt.schedule.append(
+            DebtScheduleEntry(
+                due_on=r.due_on,
+                opening_balance_cents=r.opening_balance_cents,
+                principal_cents=r.principal_cents,
+                interest_cents=r.interest_cents,
+            )
+        )
+    first = rows[0]
+    debt.current_balance_cents = first.opening_balance_cents
+    debt.balance_as_of = first.due_on - timedelta(days=1)
+    debt.payment_day = first.due_on.day
+    if not debt.original_amount_cents:
+        debt.original_amount_cents = first.opening_balance_cents
+    year = [r for r in rows[:12] if r.opening_balance_cents > 0]
+    if year:
+        rate = sum(r.interest_cents for r in year) / sum(r.opening_balance_cents for r in year)
+        debt.annual_rate_pct = round(rate * 1200, 3)
+    upcoming = next((r for r in rows if r.due_on > today), rows[-1])
+    debt.minimum_payment_cents = upcoming.principal_cents + upcoming.interest_cents
+    db.flush()

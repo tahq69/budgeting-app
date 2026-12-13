@@ -39,6 +39,16 @@ MESSAGES: dict[str, dict[str, str]] = {
     "unknown_category": {"ru": "Неизвестная категория", "en": "Unknown category"},
     "pick_category": {"ru": "Выберите категорию", "en": "Pick a category"},
     "debt_not_found": {"ru": "Долг не найден", "en": "Debt not found"},
+    "schedule_empty": {
+        "ru": (
+            "В тексте не найдено ни одной строки графика (дата, остаток, основной долг, проценты)."
+        ),
+        "en": "No schedule rows found (date, balance, principal, interest).",
+    },
+    "schedule_bad_line": {
+        "ru": "Строка {line}: не удалось прочитать дату и суммы графика.",
+        "en": "Line {line}: could not read the schedule date and amounts.",
+    },
     "import_not_found": {"ru": "Импорт не найден", "en": "Import not found"},
     "rule_not_found": {"ru": "Правило не найдено", "en": "Rule not found"},
     "transaction_not_found": {"ru": "Операция не найдена", "en": "Transaction not found"},

@@ -91,6 +91,13 @@ Always run `pnpm check` before you consider a change done.
   target (smallest balance / highest rate first, re-ranked monthly). "minimum" is the baseline
   without extra or roll-over. Over 600 months = "never" (`months: null`). `?extra_cents=`
   previews without saving; PUT saves extra + strategy (`households.payoff_strategy`).
+- **Repayment schedules** (`debt_schedule`, `importers/loan_schedule.py`, `POST/GET/DELETE
+  /api/debts/{id}/schedule` with `{text}`, `components/DebtScheduleDialog.tsx`): the lender's plan
+  pasted from the bank (date, opening balance, principal, interest, total; tab/`;`/2+ spaces).
+  Import replaces the schedule and sets the debt's balance (first row, as of the day before),
+  payment day, rate (first year's interest / balance) and payment (next instalment). The payoff
+  simulation then uses each month's scheduled principal + interest scaled by actual/scheduled
+  balance, so "minimum" reproduces the bank's schedule exactly and extra payments cut interest.
 - **Savings pots**: accounts of type `savings` / `investment` without statements of their own
   (pension 3rd pillar, a child's savings). A transfer rule with `target_account_id` (or a manual
   "transfer to savings" in Operations) adds a **mirror leg** there: a transaction with

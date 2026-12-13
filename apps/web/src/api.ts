@@ -50,9 +50,26 @@ export interface Debt {
   payment_day: number | null
   is_closed: boolean
   estimated_balance_cents: number | null
+  schedule_rows: number
+  schedule_end: string | null
 }
 
-export type DebtInput = Omit<Debt, 'id' | 'is_closed' | 'estimated_balance_cents'>
+export type DebtInput = Omit<Debt, 'id' | 'is_closed' | 'estimated_balance_cents' | 'schedule_rows' | 'schedule_end'>
+
+export interface ScheduleEntry {
+  due_on: string
+  opening_balance_cents: number
+  principal_cents: number
+  interest_cents: number
+}
+
+export interface ScheduleImportResult {
+  debt: Debt
+  rows: number
+  first_due: string
+  last_due: string
+  total_interest_cents: number
+}
 
 export type PayoffStrategy = 'minimum' | 'snowball' | 'avalanche'
 

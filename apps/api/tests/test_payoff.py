@@ -79,3 +79,58 @@ def test_plan_uses_linked_principal_and_saves_settings(authed):
 
     authed.patch(f"/api/debts/{debt['id']}", json={"is_closed": True})
     assert authed.get("/api/debts/plan").json()["debts"] == []
+
+
+def _schedule_text(first: date, months: int = 4) -> str:
+    lines = ["Datums\tSākuma atlikums\tPamatsummas maksājums\tProcentu maksājums\tKopā"]
+    balance = 400000
+    for i in range(months):
+        index = first.year * 12 + first.month - 1 + i
+        due = date(index // 12, index % 12 + 1, 6)
+        interest = [1300, 1000, 700, 300][i]
+        total = 100000 + interest
+        lines.append(
+            f"{due:%d.%m.%Y}\t{balance // 100:,}.{balance % 100:02d}".replace(",", " ")
+            + f"\t1 000.00\t{interest // 100}.{interest % 100:02d}\t{total / 100:,.2f}".replace(
+                ",", " "
+            )
+        )
+        balance -= 100000
+    lines.append("Kopā\t4 000.00\t33.00\t4 033.00")
+    return "\n".join(lines)
+
+
+def test_imported_schedule_drives_debt_and_plan(authed):
+    debt = authed.post(
+        "/api/debts",
+        json={
+            "name": "Mortgage",
+            "kind": "mortgage",
+            "original_amount_cents": 0,
+            "current_balance_cents": 1,
+            "balance_as_of": "2026-01-01",
+        },
+    ).json()
+    today = date.today()
+    first = date(today.year + (today.month == 12), today.month % 12 + 1, 6)  # next month
+    r = authed.post(f"/api/debts/{debt['id']}/schedule", json={"text": _schedule_text(first)})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["rows"] == 4 and body["total_interest_cents"] == 3300
+    d = body["debt"]
+    assert d["current_balance_cents"] == 400000 and d["original_amount_cents"] == 400000
+    assert d["minimum_payment_cents"] == 101300 and d["payment_day"] == 6
+    assert d["schedule_rows"] == 4 and d["schedule_end"] == body["last_due"]
+    assert float(d["annual_rate_pct"]) > 0
+
+    plan = authed.get("/api/debts/plan").json()
+    minimum = plan["strategies"][0]
+    assert minimum["months"] == 4 and minimum["total_interest_cents"] == 3300  # = the bank's
+    faster = authed.get("/api/debts/plan?extra_cents=100000").json()["strategies"][2]
+    assert faster["months"] == 2 and faster["total_interest_cents"] < 3300
+
+    assert len(authed.get(f"/api/debts/{debt['id']}/schedule").json()) == 4
+    bad = authed.post(f"/api/debts/{debt['id']}/schedule", json={"text": "hello"})
+    assert bad.status_code == 422
+    assert authed.delete(f"/api/debts/{debt['id']}/schedule").status_code == 204
+    assert authed.get("/api/debts").json()[0]["schedule_rows"] == 0

@@ -23,7 +23,8 @@
     "loading": "Loading…",
     "error": "Something went wrong",
     "optional": "optional",
-    "shared": "Shared"
+    "shared": "Shared",
+    "close": "Close"
   },
   "auth": {
     "login": "Sign in",
@@ -141,10 +142,32 @@
       "chosen": "chosen",
       "order": "Payoff order: {{strategy}}",
       "paidOff": "Paid off",
-      "assumptions": "Monthly calculation: interest = annual rate / 12 of the balance; minimum payments stay the same. Today's balance = the balance on its date minus principal paid by statement payments since then.",
+      "assumptions": "Monthly calculation: interest = annual rate / 12 of the balance; minimum payments stay the same. Today's balance = the balance on its date minus principal paid by statement payments since then. A debt with a bank schedule follows that schedule.",
       "interestShort": "Interest"
     },
-    "estimatedHint": "On {{date}}: {{amount}}, {{paid}} paid since"
+    "estimatedHint": "On {{date}}: {{amount}}, {{paid}} paid since",
+    "schedule": {
+      "title": "Repayment schedule: {{name}}",
+      "description": "Paste the repayment schedule from your internet bank. The balance, rate and monthly payment are taken from it, and the payoff plan follows it.",
+      "paste": "Schedule from the bank",
+      "pasteHint": "Copy the whole schedule table (date, opening balance, principal, interest, total) or choose a saved .txt file.",
+      "chooseFile": "Choose file",
+      "import": "Import schedule",
+      "imported_one": "Imported {{count}} payment: balance {{balance}}, last payment {{end}}",
+      "imported_other": "Imported {{count}} payments: balance {{balance}}, last payment {{end}}",
+      "summary_one": "{{count}} payment left (the last in {{end}}), scheduled interest: {{interest}}.",
+      "summary_other": "{{count}} payments left (the last in {{end}}), scheduled interest: {{interest}}.",
+      "date": "Date",
+      "balance": "Balance",
+      "principal": "Principal",
+      "interest": "Interest",
+      "total": "Payment",
+      "replace": "Import a new one",
+      "deleteTitle": "Delete the repayment schedule?",
+      "deleteHint": "The debt's balance, rate and payment stay as they are; the plan will use the rate.",
+      "button": "Repayment schedule",
+      "until": "Bank schedule, last payment {{end}}"
+    }
   },
   "settings": {
     "title": "Settings",

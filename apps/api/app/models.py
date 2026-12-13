@@ -224,6 +224,23 @@ class Debt(Base):
     is_closed: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+    schedule: Mapped[list["DebtScheduleEntry"]] = relationship(
+        order_by="DebtScheduleEntry.due_on", cascade="all, delete-orphan"
+    )
+
+
+class DebtScheduleEntry(Base):
+    """One instalment of the repayment plan the lender gave (e.g. a pasted Swedbank schedule)."""
+
+    __tablename__ = "debt_schedule"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    debt_id: Mapped[int] = mapped_column(ForeignKey("debts.id", ondelete="CASCADE"), index=True)
+    due_on: Mapped[date] = mapped_column(Date)
+    opening_balance_cents: Mapped[int] = mapped_column(Integer)  # before this instalment
+    principal_cents: Mapped[int] = mapped_column(Integer)
+    interest_cents: Mapped[int] = mapped_column(Integer)
+
 
 class CategoryRule(Base):
     """Auto-categorisation: if the transaction's text matches, set a category or mark a transfer."""

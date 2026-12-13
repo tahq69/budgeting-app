@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus } from 'lucide-react'
+import { CalendarClock, Pencil, Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
@@ -14,11 +14,12 @@ import { Progress } from '@/components/ui/progress'
 import { Switch } from '@/components/ui/switch'
 import { api, type Debt, type DebtInput, type DebtKind } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { DebtScheduleDialog } from '../components/DebtScheduleDialog'
 import { ErrorAlert } from '../components/ErrorAlert'
 import { MoneyInput } from '../components/MoneyInput'
 import { PageHeader } from '../components/PageHeader'
 import { PayoffPlan } from '../components/PayoffPlan'
-import { formatDate, formatMoney } from '../format'
+import { formatDate, formatMoney, formatMonth } from '../format'
 
 const KINDS: DebtKind[] = ['loan', 'mortgage', 'credit_card', 'leasing', 'personal', 'other']
 
@@ -41,6 +42,7 @@ export function Debts() {
   const { t } = useTranslation()
   const debts = useQuery({ queryKey: ['debts'], queryFn: () => api.get<Debt[]>('/debts') })
   const [editing, setEditing] = useState<Debt | 'new' | null>(null)
+  const [scheduleFor, setScheduleFor] = useState<Debt | null>(null)
 
   return (
     <div className="space-y-6">
@@ -69,7 +71,11 @@ export function Debts() {
                   {t(`debts.kinds.${d.kind}`)}{d.lender ? ` · ${d.lender}` : ''}
                   {d.is_closed && <Badge variant="outline" className="ml-2">{t('debts.closed')}</Badge>}
                 </CardDescription>
-                <CardAction>
+                <CardAction className="flex gap-1">
+                  <Button variant="ghost" size="icon-sm" onClick={() => setScheduleFor(d)}
+                    aria-label={t('debts.schedule.button')} title={t('debts.schedule.button')}>
+                    <CalendarClock />
+                  </Button>
                   <Button variant="ghost" size="icon-sm" onClick={() => setEditing(d)} aria-label={t('common.edit')}>
                     <Pencil />
                   </Button>
@@ -86,6 +92,11 @@ export function Debts() {
                         paid: formatMoney(d.current_balance_cents - balance),
                       })}
                 </div>
+                {d.schedule_end && (
+                  <button type="button" className="text-muted-foreground block text-xs hover:underline" onClick={() => setScheduleFor(d)}>
+                    {t('debts.schedule.until', { end: formatMonth(d.schedule_end.slice(0, 7)) })}
+                  </button>
+                )}
                 <Progress value={pct} className="[&>[data-slot=progress-indicator]]:bg-positive" />
               </CardContent>
               <CardFooter className="text-muted-foreground justify-between text-sm">
@@ -97,6 +108,7 @@ export function Debts() {
         })}
       </div>
       <PayoffPlan />
+      {scheduleFor && <DebtScheduleDialog debt={scheduleFor} onClose={() => setScheduleFor(null)} />}
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
