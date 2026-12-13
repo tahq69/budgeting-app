@@ -53,6 +53,8 @@
     "income": "Income",
     "expense": "Spending",
     "principal": "Debt repaid",
+    "toSavings": "Into savings",
+    "savingsNet": "{{in}} in, {{out}} out",
     "left": "Left over",
     "noData": "No transactions this month.",
     "uncategorized_one": "{{count}} transaction without a category",

@@ -92,6 +92,8 @@ def test_savings_year_report(authed):
     assert march["deposited_cents"] == 66
     assert march["by_pot"] == {str(pot["id"]): 66}
     assert (r["income_cents"], r["deposited_cents"], r["withdrawn_cents"]) == (250000, 66, 0)
+    month = authed.get("/api/reports/month?month=2026-03").json()
+    assert (month["savings_in_cents"], month["savings_out_cents"]) == (66, 0)
 
 
 def test_user_transfer_rule_overrides_builtin_category(authed):

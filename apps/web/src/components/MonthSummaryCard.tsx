@@ -31,7 +31,8 @@ export function MonthSummaryCard() {
   const max = top[0]?.[1] ?? 1
   const name = (id: number | null) =>
     id === null ? t('tx.noCategory') : categoryLabel(categories.data, id)
-  const left = s ? s.income_cents - s.expense_cents - s.debt_principal_cents : 0
+  const saved = s ? s.savings_in_cents - s.savings_out_cents : 0
+  const left = s ? s.income_cents - s.expense_cents - s.debt_principal_cents - saved : 0
 
   return (
     <Card>
@@ -43,10 +44,16 @@ export function MonthSummaryCard() {
       </CardHeader>
       {s && (
         <CardContent className="space-y-5">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             <Figure label={t('dashboard.income')} value={s.income_cents} className="text-positive" />
             <Figure label={t('dashboard.expense')} value={s.expense_cents} className="text-negative" />
             <Figure label={t('dashboard.principal')} value={s.debt_principal_cents} />
+            <Link to={`/transactions?month=${month}&kind=savings`} className="rounded-md hover:opacity-80">
+              <Figure label={t('dashboard.toSavings')} value={saved}
+                hint={s.savings_out_cents > 0
+                  ? t('dashboard.savingsNet', { in: formatMoney(s.savings_in_cents), out: formatMoney(s.savings_out_cents) })
+                  : undefined} />
+            </Link>
             <Figure label={t('dashboard.left')} value={left} className={left >= 0 ? 'text-positive' : 'text-negative'} />
           </div>
           <div className="space-y-3">
@@ -82,11 +89,12 @@ export function MonthSummaryCard() {
   )
 }
 
-function Figure({ label, value, className = '' }: { label: string; value: number; className?: string }) {
+function Figure({ label, value, hint, className = '' }: { label: string; value: number; hint?: string; className?: string }) {
   return (
     <div>
       <div className="text-muted-foreground text-xs">{label}</div>
       <div className={`text-lg font-semibold tabular-nums ${className}`}>{formatMoney(value)}</div>
+      {hint && <div className="text-muted-foreground text-xs tabular-nums">{hint}</div>}
     </div>
   )
 }

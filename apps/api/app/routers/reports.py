@@ -10,6 +10,8 @@ from app.schemas import CategoryTotal, MonthSummary, SavingsMonth, SavingsPot, S
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
+SAVINGS_TYPES = (AccountType.savings, AccountType.investment)
+
 
 def _income_conds():
     """Income as the month summary counts it: no transfers, no loan principal, money in."""
@@ -43,6 +45,12 @@ def month_summary(user: CurrentUser, db: DbSession, month: str | None = None) ->
     uncategorized = db.scalar(
         select(func.count(Transaction.id)).where(*regular, Transaction.category_id.is_(None))
     )
+    pot_ids = select(Account.id).where(
+        Account.household_id == user.household_id, Account.type.in_(SAVINGS_TYPES)
+    )
+    into_pots = [*base, Transaction.account_id.in_(pot_ids), Transaction.transfer_id.is_not(None)]
+    saved = total(*into_pots, net > 0)
+    withdrawn = -total(*into_pots, net < 0)
     rows = db.execute(
         select(Transaction.category_id, func.sum(net), func.count(Transaction.id))
         .where(*regular, net < 0)
@@ -55,12 +63,11 @@ def month_summary(user: CurrentUser, db: DbSession, month: str | None = None) ->
         expense_cents=expense,
         debt_principal_cents=principal,
         transfers_cents=-transfers,
+        savings_in_cents=saved,
+        savings_out_cents=withdrawn,
         uncategorized_count=uncategorized or 0,
         by_category=[CategoryTotal(category_id=c, total_cents=-s, count=n) for c, s, n in rows],
     )
-
-
-SAVINGS_TYPES = (AccountType.savings, AccountType.investment)
 
 
 @router.get("/savings", response_model=list[SavingsPot])

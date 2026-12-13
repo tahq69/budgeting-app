@@ -266,6 +266,8 @@ export interface MonthSummary {
   expense_cents: number
   debt_principal_cents: number
   transfers_cents: number
+  savings_in_cents: number
+  savings_out_cents: number
   uncategorized_count: number
   by_category: { category_id: number | null; total_cents: number; count: number }[]
 }

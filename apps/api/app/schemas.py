@@ -398,5 +398,7 @@ class MonthSummary(BaseModel):
     expense_cents: int  # positive number
     debt_principal_cents: int
     transfers_cents: int
+    savings_in_cents: int  # moved into savings/investment accounts (pots)
+    savings_out_cents: int  # taken back out of them (positive number)
     uncategorized_count: int
     by_category: list[CategoryTotal]
