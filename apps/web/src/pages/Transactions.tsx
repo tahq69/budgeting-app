@@ -11,6 +11,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty'
@@ -34,6 +39,7 @@ export function Transactions() {
   const qc = useQueryClient()
   const [params, setParams] = useSearchParams()
   const accounts = useAccounts()
+  const pots = accounts.data?.filter((a) => !a.is_archived && (a.type === 'savings' || a.type === 'investment')) ?? []
   const categories = useCategories()
   const [limit, setLimit] = useState(PAGE)
 
@@ -79,6 +85,9 @@ export function Transactions() {
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ['transactions'] })
       void qc.invalidateQueries({ queryKey: ['summary'] })
+      void qc.invalidateQueries({ queryKey: ['accounts'] })
+      void qc.invalidateQueries({ queryKey: ['savings'] })
+      void qc.invalidateQueries({ queryKey: ['rules'] })
       if (res.similar_updated > 0) toast.success(t('tx.similarUpdated', { count: res.similar_updated }))
     },
     onError: (e) => toast.error(e.message),
@@ -177,6 +186,9 @@ export function Transactions() {
                     onChange={(id) => setCategory(tx, id)} />
                 )}
               </div>
+              {tx.hint === 'mirror' ? (
+                <span className="size-8" />
+              ) : (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon-sm" aria-label={t('tx.actions')}><MoreHorizontal /></Button>
@@ -194,10 +206,32 @@ export function Transactions() {
                       <DropdownMenuItem onSelect={() => update.mutate({ id: tx.id, body: { is_transfer: true, create_rule: true } })}>
                         {t('tx.markTransferAlways')}
                       </DropdownMenuItem>
+                      {pots.filter((a) => a.id !== tx.account_id).length > 0 && (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuSub>
+                            <DropdownMenuSubTrigger>{t('tx.toSavings')}</DropdownMenuSubTrigger>
+                            <DropdownMenuSubContent>
+                              <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
+                                {t('tx.toSavingsHint')}
+                              </DropdownMenuLabel>
+                              {pots.filter((a) => a.id !== tx.account_id).map((a) => (
+                                <DropdownMenuItem key={a.id} onSelect={() => update.mutate({
+                                  id: tx.id,
+                                  body: { is_transfer: true, transfer_account_id: a.id, create_rule: true },
+                                })}>
+                                  {a.name}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuSubContent>
+                          </DropdownMenuSub>
+                        </>
+                      )}
                     </>
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
+              )}
             </div>
           </div>
         ))}

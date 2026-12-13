@@ -14,6 +14,7 @@ from app.services.matching import (
     unknown_loan_references,
 )
 from app.services.rules import apply_rules
+from app.services.savings import drop_lonely_mirrors
 
 
 @dataclass
@@ -170,6 +171,7 @@ def import_statement(
 
 def undo_import(db: Session, batch: ImportBatch) -> int:
     count = db.execute(delete(Transaction).where(Transaction.import_batch_id == batch.id)).rowcount
+    drop_lonely_mirrors(db, batch.household_id)
     delete_orphan_transfers(db, batch.household_id)
     # A transfer that lost one leg is no longer a valid pair: release the other leg.
     for transfer in db.scalars(select(Transfer).where(Transfer.household_id == batch.household_id)):

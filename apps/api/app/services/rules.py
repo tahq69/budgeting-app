@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import CategoryRule, RuleAction, RuleDirection, RuleMatch, Transaction, Transfer
+from app.services.mirror import add_mirror_leg
 
 
 def tx_text(tx: Transaction) -> str:
@@ -59,6 +60,8 @@ def apply_rules(
                 db.flush()
                 tx.transfer_id = transfer.id
                 stats["transfers"] += 1
+                if rule.target_account_id and rule.target_account_id != tx.account_id:
+                    add_mirror_leg(db, tx, rule.target_account_id)
             elif rule.category_id:
                 tx.category_id = rule.category_id
                 stats["categorized"] += 1

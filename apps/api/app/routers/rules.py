@@ -7,6 +7,7 @@ from app.models import Category, CategoryRule, Household, RuleAction, Transactio
 from app.schemas import RuleApplyResult, RuleChanges, RuleCreate, RuleOut, TransactionOut
 from app.seed import ensure_defaults
 from app.services.rules import apply_rules
+from app.services.savings import link_existing_transfers, valid_target
 
 router = APIRouter(prefix="/api/rules", tags=["rules"])
 
@@ -30,10 +31,15 @@ def create_rule(body: RuleCreate, user: CurrentUser, db: DbSession) -> CategoryR
         cat = db.get(Category, body.category_id) if body.category_id else None
         if cat is None or cat.household_id != user.household_id:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("pick_category"))
+    is_transfer = body.action == RuleAction.transfer
+    if is_transfer and body.target_account_id is not None:
+        if valid_target(db, user.household_id, body.target_account_id) is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("account_not_found"))
     rule = CategoryRule(
         household_id=user.household_id,
-        **body.model_dump(exclude={"category_id"}),
-        category_id=body.category_id if body.action == RuleAction.category else None,
+        **body.model_dump(exclude={"category_id", "target_account_id"}),
+        category_id=None if is_transfer else body.category_id,
+        target_account_id=body.target_account_id if is_transfer else None,
         priority=0,
     )
     rule.pattern = rule.pattern.strip().lower()
@@ -53,8 +59,8 @@ def delete_rule(rule_id: int, user: CurrentUser, db: DbSession) -> None:
 
 @router.post("/apply", response_model=RuleApplyResult)
 def apply_all(user: CurrentUser, db: DbSession) -> RuleApplyResult:
-    """Run the rules over every transaction that still has no category, and report what each
-    rule changed."""
+    """Run the rules over every transaction that still has no category, give earlier transfers
+    their savings-account leg when a rule now has a target, and report what each rule changed."""
     txs = db.scalars(
         select(Transaction).where(
             Transaction.household_id == user.household_id,
@@ -64,6 +70,7 @@ def apply_all(user: CurrentUser, db: DbSession) -> RuleApplyResult:
     )
     log: list[tuple[CategoryRule, Transaction]] = []
     stats = apply_rules(db, user.household_id, txs, log)
+    stats["transfers"] += link_existing_transfers(db, user.household_id, log)
     db.commit()
     by_rule: dict[int, RuleChanges] = {}
     for rule, tx in log:

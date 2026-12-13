@@ -17,7 +17,9 @@ from app.models import (
     User,
 )
 from app.schemas import TransactionOut, TransactionPage, TransactionUpdate, TransferLink
+from app.services.mirror import MIRROR, add_mirror_leg
 from app.services.rules import apply_rules
+from app.services.savings import valid_target
 
 router = APIRouter(prefix="/api", tags=["transactions"])
 
@@ -123,8 +125,15 @@ def update_transaction(
     tx_id: int, body: TransactionUpdate, user: CurrentUser, db: DbSession
 ) -> TransactionUpdateResult:
     tx = _get(db, user, tx_id)
+    if tx.hint == MIRROR:
+        raise HTTPException(status.HTTP_409_CONFLICT, tr("mirror_readonly"))
     fields = body.model_fields_set
     similar = 0
+    target = None
+    if body.is_transfer is True and body.transfer_account_id is not None:
+        target = valid_target(db, user.household_id, body.transfer_account_id)
+        if target is None or target.id == tx.account_id:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("account_not_found"))
 
     if body.is_transfer is True and tx.transfer_id is None:
         transfer = Transfer(household_id=user.household_id, matched_by="manual")
@@ -133,6 +142,8 @@ def update_transaction(
         tx.transfer_id = transfer.id
         tx.category_id = None
         tx.category_locked = True
+        if target is not None:
+            add_mirror_leg(db, tx, target.id)
     elif body.is_transfer is False and tx.transfer_id is not None:
         _unlink(db, tx.transfer_id)
         tx.category_locked = True
@@ -161,6 +172,7 @@ def update_transaction(
                     direction=RuleDirection.out if tx.amount_cents < 0 else RuleDirection.income,
                     action=RuleAction.transfer if remember_transfer else RuleAction.category,
                     category_id=None if remember_transfer else tx.category_id,
+                    target_account_id=target.id if remember_transfer and target else None,
                     priority=0,
                 )
             )
@@ -183,8 +195,12 @@ def update_transaction(
 
 
 def _unlink(db: DbSession, transfer_id: int) -> None:
+    """Undo a transfer: its legs become ordinary transactions again; mirror legs are deleted."""
     for leg in db.scalars(select(Transaction).where(Transaction.transfer_id == transfer_id)):
-        leg.transfer_id = None
+        if leg.hint == MIRROR:
+            db.delete(leg)
+        else:
+            leg.transfer_id = None
     transfer = db.get(Transfer, transfer_id)
     if transfer is not None:
         db.delete(transfer)

@@ -4,9 +4,9 @@ from fastapi import APIRouter
 from sqlalchemy import func, or_, select
 
 from app.deps import CurrentUser, DbSession
-from app.models import Transaction
+from app.models import Account, AccountType, Transaction
 from app.routers.transactions import month_range
-from app.schemas import CategoryTotal, MonthSummary
+from app.schemas import CategoryTotal, MonthSummary, SavingsPot
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
@@ -51,3 +51,44 @@ def month_summary(user: CurrentUser, db: DbSession, month: str | None = None) ->
         uncategorized_count=uncategorized or 0,
         by_category=[CategoryTotal(category_id=c, total_cents=-s, count=n) for c, s, n in rows],
     )
+
+
+SAVINGS_TYPES = (AccountType.savings, AccountType.investment)
+
+
+@router.get("/savings", response_model=list[SavingsPot])
+def savings(user: CurrentUser, db: DbSession, year: int | None = None) -> list[SavingsPot]:
+    """Savings and investment accounts: balance now, and what went in and out during `year`."""
+    year = year or date.today().year
+    net = Transaction.amount_cents - Transaction.fee_cents
+    pots = []
+    for account in db.scalars(
+        select(Account)
+        .where(
+            Account.household_id == user.household_id,
+            Account.type.in_(SAVINGS_TYPES),
+            Account.is_archived.is_(False),
+        )
+        .order_by(Account.id)
+    ):
+        in_account = Transaction.account_id == account.id
+        in_year = [
+            in_account,
+            Transaction.booked_on >= date(year, 1, 1),
+            Transaction.booked_on < date(year + 1, 1, 1),
+        ]
+
+        def total(*conds) -> int:
+            return db.scalar(select(func.coalesce(func.sum(net), 0)).where(*conds)) or 0
+
+        pots.append(
+            SavingsPot(
+                account_id=account.id,
+                name=account.name,
+                type=account.type,
+                balance_cents=account.opening_balance_cents + total(in_account),
+                deposited_cents=total(*in_year, net > 0),
+                withdrawn_cents=-total(*in_year, net < 0),
+            )
+        )
+    return pots

@@ -53,7 +53,13 @@
     "left": "Left over",
     "noData": "No transactions this month.",
     "uncategorized_one": "{{count}} transaction without a category",
-    "uncategorized_other": "{{count}} transactions without a category"
+    "uncategorized_other": "{{count}} transactions without a category",
+    "savings": "Savings",
+    "savingsHint": "Savings and investment accounts, paid in during {{year}}",
+    "noSavings": "Add an account of type “Savings” or “Investments” (3rd pillar pension, a child's savings) and a transfer rule into it.",
+    "depositedIn": "+{{amount}} in {{year}}",
+    "withdrawn": "{{amount}} taken out",
+    "total": "Total"
   },
   "accounts": {
     "title": "Accounts",
@@ -210,7 +216,9 @@
     "similarUpdated_other": "{{count}} more similar transactions got the category",
     "allMonths": "All months",
     "searchCategory": "Find a category…",
-    "noCategoryFound": "No category found"
+    "noCategoryFound": "No category found",
+    "toSavings": "Transfer to savings",
+    "toSavingsHint": "Always for this payee"
   },
   "rules": {
     "pattern": "Text contains",
@@ -226,7 +234,9 @@
     "defaultsHint": "Common Latvian shops, fuel stations, utilities and bank operations.",
     "show": "Show",
     "appliedTitle": "What the rules changed",
-    "appliedHint": "Transactions that got a category or became a transfer. You can change a category under “Transactions”."
+    "appliedHint": "Transactions that got a category or became a transfer. You can change a category under “Transactions”.",
+    "targetAccount": "To account",
+    "untracked": "— account not tracked —"
   },
   "categories": {
     "add": "New category",

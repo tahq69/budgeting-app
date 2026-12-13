@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
-import { api, type Debt } from '../api'
+import { api, type Debt, type SavingsPot } from '../api'
 import { MonthSummaryCard } from '../components/MonthSummaryCard'
 import { PageHeader } from '../components/PageHeader'
 import { formatMoney } from '../format'
@@ -13,6 +14,13 @@ export function Dashboard() {
   const { t } = useTranslation()
   const accounts = useAccounts()
   const debts = useQuery({ queryKey: ['debts'], queryFn: () => api.get<Debt[]>('/debts') })
+  const [year] = useState(() => new Date().getFullYear())
+  const savings = useQuery({
+    queryKey: ['savings', year],
+    queryFn: () => api.get<SavingsPot[]>(`/reports/savings?year=${year}`),
+  })
+  const pots = savings.data ?? []
+  const potIds = new Set(pots.map((p) => p.account_id))
 
   const active = (accounts.data ?? []).filter((a) => !a.is_archived && a.type !== 'loan')
   const openDebts = (debts.data ?? []).filter((d) => !d.is_closed)
@@ -26,12 +34,12 @@ export function Dashboard() {
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label={t('dashboard.totalDebt')} value={formatMoney(debtTotal)} className="text-negative" />
         <Stat label={t('dashboard.monthlyMinimum')} value={formatMoney(minimum)} />
-        <Stat label={t('dashboard.netWorth')} value={formatMoney(cash)} className="text-positive" />
+        <Stat label={t('dashboard.netWorth')} value={formatMoney(cash)} className={cash < 0 ? 'text-negative' : 'text-positive'} />
       </div>
 
       <MonthSummaryCard />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <Card>
           <CardHeader>
             <CardTitle><Link to="/debts" className="hover:underline">{t('dashboard.debts')}</Link></CardTitle>
@@ -55,11 +63,38 @@ export function Dashboard() {
         </Card>
         <Card>
           <CardHeader>
+            <CardTitle>{t('dashboard.savings')}</CardTitle>
+            <CardDescription>{t('dashboard.savingsHint', { year })}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {pots.length === 0 && <p className="text-muted-foreground text-sm">{t('dashboard.noSavings')}</p>}
+            {pots.map((p) => (
+              <div key={p.account_id} className="text-sm">
+                <div className="flex justify-between gap-2">
+                  <Link to={`/transactions?account=${p.account_id}&month=all`} className="hover:underline">{p.name}</Link>
+                  <span className="font-medium tabular-nums">{formatMoney(p.balance_cents)}</span>
+                </div>
+                <div className="text-muted-foreground flex justify-between gap-2 text-xs">
+                  <span className="text-positive">{t('dashboard.depositedIn', { amount: formatMoney(p.deposited_cents), year })}</span>
+                  {p.withdrawn_cents > 0 && <span>{t('dashboard.withdrawn', { amount: formatMoney(p.withdrawn_cents) })}</span>}
+                </div>
+              </div>
+            ))}
+            {pots.length > 1 && (
+              <div className="flex justify-between border-t pt-2 text-sm font-medium">
+                <span>{t('dashboard.total')}</span>
+                <span className="tabular-nums">{formatMoney(pots.reduce((s, p) => s + p.balance_cents, 0))}</span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
             <CardTitle><Link to="/accounts" className="hover:underline">{t('dashboard.accounts')}</Link></CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {active.length === 0 && <p className="text-muted-foreground text-sm">{t('dashboard.noAccounts')}</p>}
-            {active.map((a) => (
+            {active.filter((a) => !potIds.has(a.id)).map((a) => (
               <div key={a.id} className="flex justify-between text-sm">
                 <span>{a.name}</span>
                 <span className="font-medium">{formatMoney(a.balance_cents)}</span>

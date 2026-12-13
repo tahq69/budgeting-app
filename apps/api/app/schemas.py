@@ -243,6 +243,8 @@ class TransactionUpdate(BaseModel):
     create_rule: bool = False
     # Mark as a move to an own account (not spending), or undo that.
     is_transfer: bool | None = None
+    # With is_transfer: the own account the money went to (adds a mirror leg there).
+    transfer_account_id: int | None = None
 
 
 class TransferLink(BaseModel):
@@ -258,6 +260,7 @@ class RuleCreate(BaseModel):
     direction: RuleDirection = RuleDirection.any
     action: RuleAction = RuleAction.category
     category_id: int | None = None
+    target_account_id: int | None = None
 
 
 class RuleOut(ORM):
@@ -267,6 +270,7 @@ class RuleOut(ORM):
     direction: RuleDirection
     action: RuleAction
     category_id: int | None
+    target_account_id: int | None
     priority: int
     is_default: bool
 
@@ -282,6 +286,15 @@ class RuleApplyResult(BaseModel):
     categorized: int
     transfers: int
     changes: list[RuleChanges]
+
+
+class SavingsPot(BaseModel):
+    account_id: int
+    name: str
+    type: AccountType
+    balance_cents: int
+    deposited_cents: int  # paid in during the year
+    withdrawn_cents: int  # taken out during the year (positive number)
 
 
 # --- reports ------------------------------------------------------------------

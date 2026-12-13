@@ -83,6 +83,15 @@ Always run `pnpm check` before you consider a change done.
   (e.g. Swedbank card payment `Revolut**…` −400 ↔ Revolut `Apple Pay deposit` +400) or one leg
   (to an untracked own account: Krājrīks round-ups, Revolut investment account). Transfers are
   **never** income or spending in reports.
+- **Savings pots**: accounts of type `savings` / `investment` without statements of their own
+  (pension 3rd pillar, a child's savings). A transfer rule with `target_account_id` (or a manual
+  "transfer to savings" in Operations) adds a **mirror leg** there: a transaction with
+  `hint="mirror"`, the opposite amount, `external_id="mirror:<source id>"`, in the same Transfer.
+  Mirrors are read-only (PATCH → 409), deleted when the source is unmarked or its import is
+  undone (`services/savings.py: drop_lonely_mirrors`), and `POST /api/rules/apply` back-fills
+  them for one-leg transfers marked before the rule had a target. `GET /api/reports/savings`
+  gives balance and paid in / taken out per year. Never import a statement into a pot account
+  that is fed by mirrors (it would double count).
 - **Loan payments**: Swedbank rows `Aizdevuma pamatsumma: <ref>` (principal) and
   `Uzkrātie procenti: <ref>` (interest) are parsed with `hint` = `loan_principal` /
   `loan_interest` and `reference`, then linked to the `Debt` whose `reference` matches.
@@ -164,4 +173,5 @@ Always run `pnpm check` before you consider a change done.
 
 1. Foundation ✅  2. Statement imports, rules, transfer matching ✅
 3. Debt payoff: snowball vs avalanche plans, payoff dates, using linked loan payments
-4. Monthly category budgets, savings goals, Home Assistant add-on packaging
+4. Savings pots fed by transfer rules ✅; still to do: monthly category budgets, savings goals,
+   Home Assistant add-on packaging

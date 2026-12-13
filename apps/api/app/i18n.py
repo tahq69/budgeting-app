@@ -43,6 +43,10 @@ MESSAGES: dict[str, dict[str, str]] = {
     "rule_not_found": {"ru": "Правило не найдено", "en": "Rule not found"},
     "transaction_not_found": {"ru": "Операция не найдена", "en": "Transaction not found"},
     "transfer_not_found": {"ru": "Перевод не найден", "en": "Transfer not found"},
+    "mirror_readonly": {
+        "ru": "Эта запись создана по переводу. Меняйте исходный платёж.",
+        "en": "This entry comes from a transfer. Change the original payment instead.",
+    },
     "pick_two_accounts": {"ru": "Выберите два разных счёта", "en": "Pick two different accounts"},
     "bad_month": {"ru": "Месяц должен быть в формате ГГГГ-ММ", "en": "The month must be YYYY-MM"},
     "file_too_large": {"ru": "Файл больше 10 МБ", "en": "The file is larger than 10 MB"},

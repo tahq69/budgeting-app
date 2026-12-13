@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table'
 import { api, type Rule, type RuleAction, type RuleApplyResult } from '../../api'
 import { CategorySelect } from '../../components/CategorySelect'
 import { ErrorAlert } from '../../components/ErrorAlert'
-import { categoryLabel, useCategories } from '../../queries'
+import { categoryLabel, useAccounts, useCategories } from '../../queries'
 import { RuleApplyDialog } from './RuleApplyDialog'
 import { SettingsPage } from './SettingsPage'
 
@@ -23,18 +23,25 @@ export function RulesSettings() {
   const qc = useQueryClient()
   const categories = useCategories()
   const rules = useQuery({ queryKey: ['rules'], queryFn: () => api.get<Rule[]>('/rules') })
-  const [form, setForm] = useState<{ pattern: string; action: RuleAction; category_id: number | null }>({
-    pattern: '', action: 'category', category_id: null,
-  })
+  const accounts = useAccounts()
+  const empty = { pattern: '', action: 'category' as RuleAction, category_id: null, target_account_id: null }
+  const [form, setForm] = useState<{
+    pattern: string
+    action: RuleAction
+    category_id: number | null
+    target_account_id: number | null
+  }>(empty)
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['rules'] })
     void qc.invalidateQueries({ queryKey: ['transactions'] })
     void qc.invalidateQueries({ queryKey: ['summary'] })
+    void qc.invalidateQueries({ queryKey: ['accounts'] })
+    void qc.invalidateQueries({ queryKey: ['savings'] })
   }
   const create = useMutation({
     mutationFn: () => api.post('/rules', form),
     onSuccess: () => {
-      setForm({ pattern: '', action: 'category', category_id: null })
+      setForm(empty)
       refresh()
     },
   })
@@ -55,8 +62,13 @@ export function RulesSettings() {
 
   const mine = rules.data?.filter((r) => !r.is_default) ?? []
   const defaults = rules.data?.filter((r) => r.is_default) ?? []
+  const accountName = (id: number | null) => accounts.data?.find((a) => a.id === id)?.name
   const target = (r: Rule) =>
-    r.action === 'transfer' ? t('rules.asTransfer') : categoryLabel(categories.data, r.category_id)
+    r.action === 'transfer'
+      ? r.target_account_id
+        ? `${t('rules.asTransfer')} → ${accountName(r.target_account_id) ?? ''}`
+        : t('rules.asTransfer')
+      : categoryLabel(categories.data, r.category_id)
 
   const table = (list: Rule[]) => (
     <Table>
@@ -107,11 +119,24 @@ export function RulesSettings() {
                 <NativeSelectOption value="transfer">{t('rules.asTransfer')}</NativeSelectOption>
               </NativeSelect>
             </Field>
-            <Field>
-              <FieldLabel htmlFor="r-cat">{t('tx.category')}</FieldLabel>
-              <CategorySelect id="r-cat" categories={categories.data ?? []} value={form.category_id}
-                onChange={(id) => setForm({ ...form, category_id: id })} />
-            </Field>
+            {form.action === 'transfer' ? (
+              <Field>
+                <FieldLabel htmlFor="r-target">{t('rules.targetAccount')}</FieldLabel>
+                <NativeSelect id="r-target" className="w-full" value={form.target_account_id ?? ''}
+                  onChange={(e) => setForm({ ...form, target_account_id: e.target.value ? Number(e.target.value) : null })}>
+                  <NativeSelectOption value="">{t('rules.untracked')}</NativeSelectOption>
+                  {accounts.data?.filter((a) => !a.is_archived).map((a) => (
+                    <NativeSelectOption key={a.id} value={a.id}>{a.name}</NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Field>
+            ) : (
+              <Field>
+                <FieldLabel htmlFor="r-cat">{t('tx.category')}</FieldLabel>
+                <CategorySelect id="r-cat" categories={categories.data ?? []} value={form.category_id}
+                  onChange={(id) => setForm({ ...form, category_id: id })} />
+              </Field>
+            )}
             <Button type="submit" disabled={create.isPending}>{t('common.add')}</Button>
           </form>
           {mine.length > 0 ? table(mine) : <p className="text-muted-foreground text-sm">{t('rules.none')}</p>}

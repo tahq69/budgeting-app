@@ -180,8 +180,18 @@ export interface Rule {
   direction: RuleDirection
   action: RuleAction
   category_id: number | null
+  target_account_id: number | null
   priority: number
   is_default: boolean
+}
+
+export interface SavingsPot {
+  account_id: number
+  name: string
+  type: AccountType
+  balance_cents: number
+  deposited_cents: number
+  withdrawn_cents: number
 }
 
 export interface RuleApplyResult {

@@ -1,9 +1,9 @@
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app.deps import CurrentUser, DbSession
 from app.i18n import tr
-from app.models import Account, Transaction, User
+from app.models import Account, CategoryRule, Transaction, User
 from app.schemas import AccountCreate, AccountOut, AccountUpdate
 
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
@@ -84,5 +84,10 @@ def delete_account(account_id: int, user: CurrentUser, db: DbSession) -> None:
     account = _get(db, user, account_id)
     if db.scalar(select(func.count(Transaction.id)).where(Transaction.account_id == account.id)):
         raise HTTPException(status.HTTP_409_CONFLICT, tr("account_has_transactions"))
+    db.execute(
+        update(CategoryRule)
+        .where(CategoryRule.target_account_id == account.id)
+        .values(target_account_id=None)
+    )
     db.delete(account)
     db.commit()

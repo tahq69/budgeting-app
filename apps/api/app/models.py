@@ -186,6 +186,7 @@ class Transaction(Base):
     debt_id: Mapped[int | None] = mapped_column(ForeignKey("debts.id"), index=True)
     import_batch_id: Mapped[int | None] = mapped_column(ForeignKey("import_batches.id"))
     # Bank-specific meaning from the parser, e.g. "loan_principal" / "loan_interest", and the
+    # "mirror" for a leg the app created in a savings account for a transfer rule's target.
     # reference it carries (loan contract number). Used to link payments to debts.
     hint: Mapped[str | None] = mapped_column(String(30))
     reference: Mapped[str | None] = mapped_column(String(100))
@@ -237,6 +238,11 @@ class CategoryRule(Base):
         Enum(RuleAction, native_enum=False, length=10), default=RuleAction.category
     )
     category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"))
+    # For transfer rules: the own account the money goes to (e.g. a pension or savings pot that has
+    # no statement of its own). Each match then gets a mirror leg there, so its balance grows.
+    target_account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("accounts.id", ondelete="SET NULL")
+    )
     # Lower runs first; user rules (0) beat built-in ones (100).
     priority: Mapped[int] = mapped_column(Integer, default=0)
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
