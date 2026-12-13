@@ -98,6 +98,12 @@ Always run `pnpm check` before you consider a change done.
   merging two one-sided transfers when both statements' rows were marked by a rule (Krājrīks
   round-ups); identical text breaks ties between equal amounts on one day. It runs after every
   import and in "Apply rules" (which also re-runs `match_transfers`).
+  "Transfer to savings" also works on a row that is already a one-sided transfer (e.g. a pension
+  fund payment marked by the built-in "ieguldījums fondā" rule): PATCH adds the mirror (409
+  `transfer_has_other_side` if the transfer already has a real second leg). Its remembered rule
+  uses `routers/transactions.py: rule_pattern`, which for transfers takes the longest
+  digit-free chunk of the description (contract numbers differ per payment) instead of the
+  counterparty, then back-fills matching one-sided transfers.
 - **Defaults are versioned**: bump `DEFAULTS_VERSION` and list new built-in categories / rule
   patterns in `CATEGORIES_ADDED_IN` / `RULES_ADDED_IN`, so older households get exactly those once
   (a default the user deleted is never re-added).

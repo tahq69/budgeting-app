@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from typing import Literal
 
@@ -19,7 +20,7 @@ from app.models import (
 from app.schemas import TransactionOut, TransactionPage, TransactionUpdate, TransferLink
 from app.services.mirror import MIRROR, add_mirror_leg
 from app.services.rules import apply_rules
-from app.services.savings import valid_target
+from app.services.savings import link_existing_transfers, valid_target
 
 router = APIRouter(prefix="/api", tags=["transactions"])
 
@@ -144,6 +145,14 @@ def update_transaction(
         tx.category_locked = True
         if target is not None:
             add_mirror_leg(db, tx, target.id)
+    elif body.is_transfer is True and target is not None:
+        # Already a transfer, e.g. marked by a built-in rule: point it at a savings pot.
+        legs = list(
+            db.scalars(select(Transaction).where(Transaction.transfer_id == tx.transfer_id))
+        )
+        if len(legs) > 1:
+            raise HTTPException(status.HTTP_409_CONFLICT, tr("transfer_has_other_side"))
+        add_mirror_leg(db, tx, target.id)
     elif body.is_transfer is False and tx.transfer_id is not None:
         _unlink(db, tx.transfer_id)
         tx.category_locked = True
@@ -163,7 +172,7 @@ def update_transaction(
 
     remember_transfer = body.is_transfer is True and tx.transfer_id is not None
     if body.create_rule and (tx.category_id is not None or remember_transfer):
-        pattern = (tx.counterparty or tx.description or "").strip().lower()
+        pattern = rule_pattern(tx, transfer=remember_transfer)
         if len(pattern) >= 2:
             db.add(
                 CategoryRule(
@@ -187,11 +196,29 @@ def update_transaction(
             )
             stats = apply_rules(db, user.household_id, others)
             similar = stats["categorized"] + stats["transfers"]
+            if target is not None:  # earlier transfers of this payee get their pot side too
+                similar += link_existing_transfers(db, user.household_id)
 
     db.commit()
     return TransactionUpdateResult(
         transaction=TransactionOut.model_validate(tx), similar_updated=similar
     )
+
+
+def rule_pattern(tx: Transaction, transfer: bool = False) -> str:
+    """Text for a rule "always like this one": the counterparty, or else the longest part of the
+    description without digits, so contract numbers and dates don't stop it matching the next
+    payment ("Regulārais ieguldījums fondā 12345678 … SWEDBANK PENSIJU PLĀNS" -> "swedbank
+    pensiju plāns dinamika"). For a transfer to an own account the description comes first: there
+    the counterparty is usually the account holder, whose name is on many unrelated rows."""
+    counterparty = (tx.counterparty or "").strip()
+    text = (tx.description or "").strip()
+    parts = [p.strip(" -/:,.") for p in re.split(r"\S*\d\S*", text)]
+    best = max(parts, key=len, default="")
+    from_text = best if len(best) >= 4 else text
+    if counterparty and not (transfer and len(from_text) >= 8):
+        return counterparty.lower()
+    return from_text.lower()
 
 
 def _unlink(db: DbSession, transfer_id: int) -> None:

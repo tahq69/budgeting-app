@@ -206,27 +206,27 @@ export function Transactions() {
                       <DropdownMenuItem onSelect={() => update.mutate({ id: tx.id, body: { is_transfer: true, create_rule: true } })}>
                         {t('tx.markTransferAlways')}
                       </DropdownMenuItem>
-                      {pots.filter((a) => a.id !== tx.account_id).length > 0 && (
-                        <>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuSub>
-                            <DropdownMenuSubTrigger>{t('tx.toSavings')}</DropdownMenuSubTrigger>
-                            <DropdownMenuSubContent>
-                              <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
-                                {t('tx.toSavingsHint')}
-                              </DropdownMenuLabel>
-                              {pots.filter((a) => a.id !== tx.account_id).map((a) => (
-                                <DropdownMenuItem key={a.id} onSelect={() => update.mutate({
-                                  id: tx.id,
-                                  body: { is_transfer: true, transfer_account_id: a.id, create_rule: true },
-                                })}>
-                                  {a.name}
-                                </DropdownMenuItem>
-                              ))}
-                            </DropdownMenuSubContent>
-                          </DropdownMenuSub>
-                        </>
-                      )}
+                    </>
+                  )}
+                  {pots.filter((a) => a.id !== tx.account_id).length > 0 && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>{t('tx.toSavings')}</DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent>
+                          <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
+                            {t('tx.toSavingsHint')}
+                          </DropdownMenuLabel>
+                          {pots.filter((a) => a.id !== tx.account_id).map((a) => (
+                            <DropdownMenuItem key={a.id} onSelect={() => update.mutate({
+                              id: tx.id,
+                              body: { is_transfer: true, transfer_account_id: a.id, create_rule: true },
+                            })}>
+                              {a.name}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
                     </>
                   )}
                 </DropdownMenuContent>

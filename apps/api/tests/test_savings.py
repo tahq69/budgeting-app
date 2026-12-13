@@ -168,3 +168,25 @@ def test_rule_transfer_without_target_gets_its_savings_side(authed):
     assert by_amount[10] == "Проценты по вкладам" and by_amount[-2] == "Налоги и пошлины"
     month = authed.get("/api/reports/month?month=2026-03").json()
     assert month["income_cents"] == 250000 + 10  # the 0.66 is not income, the interest is
+
+
+def test_point_existing_transfer_at_pot_with_rule(authed):
+    sw, _ = _accounts(authed)
+    pot, _ = _savings(authed, sw["id"])
+    roundup = authed.get("/api/transactions?q=krājrīkā").json()["items"][0]
+    assert roundup["transfer_id"] is not None  # built-in rule
+    r = authed.patch(
+        f"/api/transactions/{roundup['id']}",
+        json={"is_transfer": True, "transfer_account_id": pot["id"], "create_rule": True},
+    )
+    assert r.status_code == 200
+    assert _balance(authed, pot["id"]) == 10066
+    rule = next(x for x in authed.get("/api/rules").json() if x["target_account_id"] == pot["id"])
+    # the description without amounts and dates, not the account holder's name
+    assert rule["pattern"] == "iemaksa krājrīkā pēc pirkuma"
+    # a transfer that already has its other side cannot get a pot side as well
+    again = authed.patch(
+        f"/api/transactions/{roundup['id']}",
+        json={"is_transfer": True, "transfer_account_id": pot["id"]},
+    )
+    assert again.status_code == 409

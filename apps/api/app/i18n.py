@@ -47,6 +47,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "ru": "Эта запись создана по переводу. Меняйте исходный платёж.",
         "en": "This entry comes from a transfer. Change the original payment instead.",
     },
+    "transfer_has_other_side": {
+        "ru": "У этого перевода уже есть вторая сторона в другом счёте.",
+        "en": "This transfer already has its other side in another account.",
+    },
     "pick_two_accounts": {"ru": "Выберите два разных счёта", "en": "Pick two different accounts"},
     "bad_month": {"ru": "Месяц должен быть в формате ГГГГ-ММ", "en": "The month must be YYYY-MM"},
     "file_too_large": {"ru": "Файл больше 10 МБ", "en": "The file is larger than 10 MB"},
