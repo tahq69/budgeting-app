@@ -1,15 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileUp } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, type ChartConfig } from '@/components/ui/chart'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { api, type Debt, type ScheduleEntry, type ScheduleImportResult } from '../api'
-import { formatDate, formatMoney, formatMonth } from '../format'
+import { formatDate, formatMoney, formatMoneyCompact, formatMonth } from '../format'
+import { TooltipBox, TooltipRow } from './ChartTooltip'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ErrorAlert } from './ErrorAlert'
 
@@ -19,7 +22,7 @@ export function DebtScheduleDialog({ debt, onClose }: { debt: Debt; onClose: () 
   const [replacing, setReplacing] = useState(debt.schedule_rows === 0)
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="max-h-[95vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t('debts.schedule.title', { name: debt.name })}</DialogTitle>
           <DialogDescription>{t('debts.schedule.description')}</DialogDescription>
@@ -56,7 +59,7 @@ function ScheduleImport({ debt, onDone, onCancel }: { debt: Debt; onDone: () => 
     },
   })
   return (
-    <form onSubmit={(e) => { e.preventDefault(); upload.mutate() }} className="space-y-4">
+    <form onSubmit={(e) => { e.preventDefault(); upload.mutate() }} className="min-w-0 space-y-4">
       <ErrorAlert error={upload.error} />
       <Field>
         <FieldLabel htmlFor="schedule-text">{t('debts.schedule.paste')}</FieldLabel>
@@ -93,7 +96,7 @@ function ScheduleView({ debt, onReplace, onClose }: { debt: Debt; onReplace: () 
   const rows = entries.data ?? []
   const upcoming = rows.filter((e) => e.due_on >= today)
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       <ErrorAlert error={entries.error ?? remove.error} />
       <p className="text-muted-foreground text-sm">
         {t('debts.schedule.summary', {
@@ -102,7 +105,8 @@ function ScheduleView({ debt, onReplace, onClose }: { debt: Debt; onReplace: () 
           interest: formatMoney(upcoming.reduce((s, e) => s + e.interest_cents, 0)),
         })}
       </p>
-      <div className="max-h-96 overflow-auto rounded-md border">
+      {upcoming.length > 0 && <ScheduleChart entries={upcoming} />}
+      <div className="max-h-80 overflow-auto rounded-md border">
         <Table>
           <TableHeader className="bg-background sticky top-0">
             <TableRow>
@@ -135,6 +139,57 @@ function ScheduleView({ debt, onReplace, onClose }: { debt: Debt; onReplace: () 
         <Button type="button" variant="outline" onClick={onReplace}>{t('debts.schedule.replace')}</Button>
         <Button type="button" onClick={onClose}>{t('common.close')}</Button>
       </DialogFooter>
+    </div>
+  )
+}
+
+/** Principal vs interest per year of the bank's schedule (stacked: together they are the payments). */
+function ScheduleChart({ entries }: { entries: ScheduleEntry[] }) {
+  const { t } = useTranslation()
+  const config = {
+    principal: { label: t('debts.schedule.principal'), color: 'var(--series-1)' },
+    interest: { label: t('debts.schedule.interest'), color: 'var(--series-2)' },
+  } satisfies ChartConfig
+  const years = new Map<string, { year: string; principal: number; interest: number }>()
+  for (const e of entries) {
+    const year = e.due_on.slice(0, 4)
+    const row = years.get(year) ?? { year, principal: 0, interest: 0 }
+    row.principal += e.principal_cents / 100
+    row.interest += e.interest_cents / 100
+    years.set(year, row)
+  }
+  const data = [...years.values()]
+  return (
+    <div className="space-y-1">
+      <h3 className="text-sm font-medium">{t('debts.schedule.chartTitle')}</h3>
+      <ChartContainer config={config} className="aspect-auto h-56 w-full">
+        <BarChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="year" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
+          <YAxis tickLine={false} axisLine={false} width={72} tickFormatter={(v: number) => formatMoneyCompact(v * 100)} />
+          <ChartTooltip
+            cursor={{ fill: 'var(--muted)', opacity: 0.5 }}
+            content={({ active, payload, label }) => {
+              const row = payload?.[0]?.payload as (typeof data)[number] | undefined
+              if (!active || !row) return null
+              const total = row.principal + row.interest
+              return (
+                <TooltipBox title={String(label)}>
+                  <TooltipRow color="var(--color-principal)" name={config.principal.label} value={formatMoney(row.principal * 100)} />
+                  <TooltipRow color="var(--color-interest)" name={config.interest.label}
+                    value={`${formatMoney(row.interest * 100)} · ${Math.round((row.interest / total) * 100)}%`} />
+                  <TooltipRow name={t('debts.schedule.total')} value={formatMoney(total * 100)} />
+                </TooltipBox>
+              )
+            }}
+          />
+          <ChartLegend content={<ChartLegendContent />} />
+          <Bar dataKey="principal" stackId="pay" fill="var(--color-principal)" stroke="var(--background)" strokeWidth={1} maxBarSize={28} />
+          <Bar dataKey="interest" stackId="pay" fill="var(--color-interest)" stroke="var(--background)" strokeWidth={1}
+            radius={[4, 4, 0, 0]} maxBarSize={28} />
+        </BarChart>
+      </ChartContainer>
+      <p className="text-muted-foreground text-xs">{t('debts.schedule.chartHint')}</p>
     </div>
   )
 }

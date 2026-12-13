@@ -166,7 +166,9 @@
       "deleteTitle": "Delete the repayment schedule?",
       "deleteHint": "The debt's balance, rate and payment stay as they are; the plan will use the rate.",
       "button": "Repayment schedule",
-      "until": "Bank schedule, last payment {{end}}"
+      "until": "Bank schedule, last payment {{end}}",
+      "chartTitle": "Payments by year",
+      "chartHint": "Principal and interest for each year of the bank schedule. Hover a bar for the amounts and the interest share."
     }
   },
   "settings": {
