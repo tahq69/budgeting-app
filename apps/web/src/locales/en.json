@@ -143,7 +143,13 @@
       "order": "Payoff order: {{strategy}}",
       "paidOff": "Paid off",
       "assumptions": "Monthly calculation: interest = annual rate / 12 of the balance; minimum payments stay the same. Today's balance = the balance on its date minus principal paid by statement payments since then. A debt with a bank schedule follows that schedule.",
-      "interestShort": "Interest"
+      "interestShort": "Interest",
+      "yearsTitle": "By year: {{strategy}}",
+      "year": "Year",
+      "paidYear": "Payments",
+      "minInterest": "Interest with minimum payments",
+      "interestSaved": "Interest saved",
+      "yearsHint": "How much goes to principal and to interest each year, and how much interest the chosen plan saves compared with minimum payments only (for a debt with a bank schedule that is the bank's schedule)."
     },
     "estimatedHint": "On {{date}}: {{amount}}, {{paid}} paid since",
     "schedule": {

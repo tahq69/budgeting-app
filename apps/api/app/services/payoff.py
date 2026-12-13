@@ -58,6 +58,8 @@ class StrategyResult:
     total_paid_cents: int
     debts: list[DebtOutcome]
     balances: list[int] = field(default_factory=list)  # total left after each month
+    payments: list[int] = field(default_factory=list)  # paid in each month (principal + interest)
+    interest: list[int] = field(default_factory=list)  # interest charged in each month
 
 
 def principal_paid_since(db: Session, debt: Debt) -> int:
@@ -134,6 +136,8 @@ def simulate(
     interest = {d.id: 0 for d in debts}
     payoff: dict[int, int] = {}
     totals: list[int] = []
+    payments: list[int] = []
+    month_interest: list[int] = []
     paid_total = 0
     month = 0
     while any(balance.values()) and month < MAX_MONTHS:
@@ -141,6 +145,7 @@ def simulate(
         key = _month(start, month)
         due: dict[int, int] = {}  # this month's minimum per debt
         budget = extra_cents  # the same as if no debt had been paid off early
+        charged = 0
         for d in debts:
             entry = d.schedule.get(key)
             if entry:
@@ -158,6 +163,7 @@ def simulate(
                 due[d.id] = d.minimum_payment_cents
             balance[d.id] += charge
             interest[d.id] += charge
+            charged += charge
         paid_now = 0
         for d in debts:
             pay = min(due.get(d.id, 0), balance[d.id])
@@ -177,6 +183,8 @@ def simulate(
             if balance[d.id] == 0 and d.id not in payoff:
                 payoff[d.id] = month
         totals.append(sum(balance.values()))
+        payments.append(paid_now)
+        month_interest.append(charged)
         if strategy == "minimum" and paid_now == 0:
             break  # nothing is being paid: it will never end
 
@@ -199,6 +207,8 @@ def simulate(
         total_paid_cents=paid_total,
         debts=sorted(outcomes, key=lambda o: o.order),
         balances=totals,
+        payments=payments,
+        interest=month_interest,
     )
 
 

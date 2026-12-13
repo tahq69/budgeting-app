@@ -16,6 +16,7 @@ def test_zero_rate_debt_is_paid_by_minimums():
     assert r.months == 10 and r.debt_free_month == "2027-10"
     assert r.total_interest_cents == 0 and r.total_paid_cents == 100000
     assert r.balances[0] == 90000 and r.balances[-1] == 0
+    assert r.payments == [10000] * 10 and r.interest == [0] * 10
 
 
 def test_snowball_and_avalanche_pick_different_targets():
@@ -32,6 +33,8 @@ def test_snowball_and_avalanche_pick_different_targets():
     assert snowball.months < minimum.months and avalanche.months < minimum.months
     # the same money goes out every month until the end
     assert snowball.total_paid_cents == 300000 + snowball.total_interest_cents
+    assert sum(snowball.payments) == snowball.total_paid_cents
+    assert sum(avalanche.interest) == avalanche.total_interest_cents
 
 
 def test_minimum_below_interest_never_ends():

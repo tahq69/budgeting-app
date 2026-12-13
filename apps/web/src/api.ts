@@ -81,6 +81,8 @@ export interface PayoffStrategyResult {
   total_paid_cents: number
   debts: { debt_id: number; order: number; payoff_month: string | null; interest_cents: number }[]
   balances: number[]
+  payments: number[]
+  interest: number[]
 }
 
 export interface PayoffPlan {

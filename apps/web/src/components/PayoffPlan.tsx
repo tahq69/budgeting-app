@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -22,6 +22,31 @@ const COLOR: Record<PayoffStrategy, string> = {
   minimum: 'var(--series-2)',
   snowball: 'var(--series-1)',
   avalanche: 'var(--series-3)',
+}
+
+interface YearRow {
+  year: string
+  minPaid: number
+  minInterest: number
+  paid: number
+  interest: number
+}
+
+/** Sum the monthly payments and interest of two strategies per calendar year (in cents). */
+function byYear(startMonth: string, base: PayoffStrategyResult, chosen: PayoffStrategyResult): YearRow[] {
+  const rows = new Map<string, YearRow>()
+  const add = (r: PayoffStrategyResult, paidKey: 'minPaid' | 'paid', interestKey: 'minInterest' | 'interest') => {
+    r.payments.forEach((paid, i) => {
+      const year = addMonths(startMonth, i).slice(0, 4)
+      const row = rows.get(year) ?? { year, minPaid: 0, minInterest: 0, paid: 0, interest: 0 }
+      row[paidKey] += paid
+      row[interestKey] += r.interest[i]
+      rows.set(year, row)
+    })
+  }
+  add(base, 'minPaid', 'minInterest')
+  add(chosen, 'paid', 'interest')
+  return [...rows.values()].sort((a, b) => a.year.localeCompare(b.year))
 }
 
 function addMonths(ym: string, n: number): string {
@@ -80,6 +105,13 @@ function PlanEditor({ saved }: { saved: Plan }) {
     ),
   }))
   const names = Object.fromEntries(plan.debts.map((d) => [d.id, d.name]))
+  const years = byYear(plan.start_month, minimum, chosen)
+  const yearConfig = {
+    principal: { label: t('debts.schedule.principal'), color: 'var(--series-1)' },
+    interest: { label: t('debts.schedule.interest'), color: 'var(--series-2)' },
+  } satisfies ChartConfig
+  const yearData = years.map((y) => ({ year: y.year, principal: (y.paid - y.interest) / 100, interest: y.interest / 100, cents: y }))
+  const sum = (key: keyof Omit<YearRow, 'year'>) => years.reduce((s, y) => s + y[key], 0)
 
   return (
     <Card>
@@ -150,6 +182,81 @@ function PlanEditor({ saved }: { saved: Plan }) {
               ))}
             </LineChart>
           </ChartContainer>
+        </div>
+
+        <div className="space-y-2">
+          <h3 className="text-sm font-medium">{t('debts.plan.yearsTitle', { strategy: label(strategy) })}</h3>
+          <ChartContainer config={yearConfig} className="aspect-auto h-56 w-full">
+            <BarChart data={yearData} margin={{ left: 0, right: 8, top: 8 }}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="year" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
+              <YAxis tickLine={false} axisLine={false} width={72} tickFormatter={(v: number) => formatMoneyCompact(v * 100)} />
+              <ChartTooltip
+                cursor={{ fill: 'var(--muted)', opacity: 0.5 }}
+                content={({ active, payload, label: year }) => {
+                  const y = (payload?.[0]?.payload as (typeof yearData)[number] | undefined)?.cents
+                  if (!active || !y) return null
+                  return (
+                    <TooltipBox title={String(year)}>
+                      <TooltipRow color="var(--color-principal)" name={yearConfig.principal.label} value={formatMoney(y.paid - y.interest)} />
+                      <TooltipRow color="var(--color-interest)" name={yearConfig.interest.label} value={formatMoney(y.interest)} />
+                      <TooltipRow name={t('debts.plan.minInterest')} value={formatMoney(y.minInterest)} />
+                      {y.minInterest > y.interest && (
+                        <TooltipRow name={t('debts.plan.interestSaved')} value={formatMoney(y.minInterest - y.interest)} />
+                      )}
+                    </TooltipBox>
+                  )
+                }}
+              />
+              <ChartLegend content={<ChartLegendContent />} />
+              <Bar dataKey="principal" stackId="pay" fill="var(--color-principal)" stroke="var(--background)" strokeWidth={1} maxBarSize={28} />
+              <Bar dataKey="interest" stackId="pay" fill="var(--color-interest)" stroke="var(--background)"
+                strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={28} />
+            </BarChart>
+          </ChartContainer>
+          <div className="max-h-80 overflow-auto rounded-md border">
+            <Table>
+              <TableHeader className="bg-background sticky top-0">
+                <TableRow>
+                  <TableHead rowSpan={2}>{t('debts.plan.year')}</TableHead>
+                  <TableHead colSpan={2} className="text-center">{label('minimum')}</TableHead>
+                  <TableHead colSpan={2} className="text-center">{label(strategy)}</TableHead>
+                  <TableHead rowSpan={2} className="text-right">{t('debts.plan.interestSaved')}</TableHead>
+                </TableRow>
+                <TableRow>
+                  <TableHead className="text-right">{t('debts.plan.paidYear')}</TableHead>
+                  <TableHead className="text-right">{t('debts.schedule.interest')}</TableHead>
+                  <TableHead className="text-right">{t('debts.plan.paidYear')}</TableHead>
+                  <TableHead className="text-right">{t('debts.schedule.interest')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {years.map((y) => (
+                  <TableRow key={y.year}>
+                    <TableCell>{y.year}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatMoney(y.minPaid)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatMoney(y.minInterest)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{y.paid ? formatMoney(y.paid) : '—'}</TableCell>
+                    <TableCell className="text-right tabular-nums">{y.paid ? formatMoney(y.interest) : '—'}</TableCell>
+                    <TableCell className="text-positive text-right tabular-nums">
+                      {y.minInterest > y.interest ? formatMoney(y.minInterest - y.interest) : ''}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                <TableRow className="bg-muted/50 font-medium">
+                  <TableCell>{t('dashboard.total')}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatMoney(sum('minPaid'))}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatMoney(sum('minInterest'))}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatMoney(sum('paid'))}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatMoney(sum('interest'))}</TableCell>
+                  <TableCell className="text-positive text-right tabular-nums">
+                    {sum('minInterest') > sum('interest') ? formatMoney(sum('minInterest') - sum('interest')) : ''}
+                  </TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+          <p className="text-muted-foreground text-xs">{t('debts.plan.yearsHint')}</p>
         </div>
 
         <div className="grid gap-6 2xl:grid-cols-2">

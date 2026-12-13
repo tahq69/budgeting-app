@@ -91,6 +91,8 @@ Always run `pnpm check` before you consider a change done.
   target (smallest balance / highest rate first, re-ranked monthly). "minimum" is the baseline
   without extra or roll-over. Over 600 months = "never" (`months: null`). `?extra_cents=`
   previews without saving; PUT saves extra + strategy (`households.payoff_strategy`).
+  Each strategy also returns monthly `payments` and `interest`; the UI sums them per year to
+  compare the chosen plan with minimum-only (the bank schedule) in a chart and table.
 - **Repayment schedules** (`debt_schedule`, `importers/loan_schedule.py`, `POST/GET/DELETE
   /api/debts/{id}/schedule` with `{text}`, `components/DebtScheduleDialog.tsx`): the lender's plan
   pasted from the bank (date, opening balance, principal, interest, total; tab/`;`/2+ spaces).

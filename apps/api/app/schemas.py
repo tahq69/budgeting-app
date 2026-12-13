@@ -218,6 +218,8 @@ class PayoffStrategyResult(BaseModel):
     total_paid_cents: int
     debts: list[PayoffDebtOutcome]
     balances: list[int]
+    payments: list[int]
+    interest: list[int]
 
 
 class PayoffPlan(PayoffSettings):
