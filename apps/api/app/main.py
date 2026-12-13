@@ -6,7 +6,17 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
-from app.routers import accounts, auth, categories, debts, users
+from app.routers import (
+    accounts,
+    auth,
+    categories,
+    debts,
+    imports,
+    reports,
+    rules,
+    transactions,
+    users,
+)
 
 
 def create_app() -> FastAPI:
@@ -19,7 +29,7 @@ def create_app() -> FastAPI:
         same_site="lax",
         https_only=settings.secure_cookies,
     )
-    for module in (auth, users, accounts, categories, debts):
+    for module in (auth, users, accounts, categories, debts, imports, transactions, rules, reports):
         app.include_router(module.router)
 
     @app.get("/api/health")

@@ -17,8 +17,8 @@ const NAV: { to: string; key: string; icon: LucideIcon; mobile: boolean }[] = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard, mobile: true },
   { to: '/debts', key: 'debts', icon: CreditCard, mobile: true },
   { to: '/transactions', key: 'transactions', icon: ArrowDownUp, mobile: true },
-  { to: '/accounts', key: 'accounts', icon: Wallet, mobile: true },
-  { to: '/import', key: 'import', icon: Upload, mobile: false },
+  { to: '/accounts', key: 'accounts', icon: Wallet, mobile: false },
+  { to: '/import', key: 'import', icon: Upload, mobile: true },
   { to: '/settings', key: 'settings', icon: Settings, mobile: true },
 ]
 

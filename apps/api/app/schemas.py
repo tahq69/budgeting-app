@@ -1,8 +1,15 @@
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models import AccountType, CategoryKind, DebtKind
+from app.models import (
+    AccountType,
+    CategoryKind,
+    DebtKind,
+    RuleAction,
+    RuleDirection,
+    RuleMatch,
+)
 
 
 class ORM(BaseModel):
@@ -145,3 +152,131 @@ class DebtUpdate(BaseModel):
 class DebtOut(ORM, DebtBase):
     id: int
     is_closed: bool
+
+
+# --- imports ------------------------------------------------------------------
+
+
+class ImportPreview(BaseModel):
+    source: str
+    institution: str
+    account_identifier: str | None
+    period_start: date | None
+    period_end: date | None
+    rows: int
+    rows_new: int | None  # None until an account is known
+    rows_ignored: int
+    opening_balance_cents: int | None
+    closing_balance_cents: int | None
+    suggested_account_id: int | None
+
+
+class ImportResultOut(BaseModel):
+    batch_id: int
+    rows_total: int
+    rows_imported: int
+    rows_duplicate: int
+    rows_ignored: int
+    categorized: int
+    transfers_matched: int
+    transfers_by_rule: int
+    debt_payments_linked: int
+    uncategorized: int
+    opening_balance_set: bool
+    statement_closing_cents: int | None
+    account_balance_cents: int
+    unknown_loans: list[str]
+
+
+class ImportBatchOut(ORM):
+    id: int
+    account_id: int
+    source: str
+    filename: str
+    rows_total: int
+    rows_imported: int
+    rows_skipped: int
+    created_at: datetime
+
+
+# --- transactions -------------------------------------------------------------
+
+
+class TransactionOut(ORM):
+    id: int
+    account_id: int
+    booked_on: date
+    occurred_at: datetime | None
+    amount_cents: int
+    fee_cents: int
+    currency: str
+    counterparty: str | None
+    description: str
+    note: str | None
+    category_id: int | None
+    category_locked: bool
+    transfer_id: int | None
+    debt_id: int | None
+    hint: str | None
+    reference: str | None
+
+
+class TransactionPage(BaseModel):
+    items: list[TransactionOut]
+    total: int
+    sum_in_cents: int
+    sum_out_cents: int
+
+
+class TransactionUpdate(BaseModel):
+    category_id: int | None = None
+    note: str | None = None
+    # Also create a rule "counterparty -> this category" and apply it to similar transactions.
+    create_rule: bool = False
+    # Mark as a move to an own account (not spending), or undo that.
+    is_transfer: bool | None = None
+
+
+class TransferLink(BaseModel):
+    transaction_ids: list[int] = Field(min_length=2, max_length=2)
+
+
+# --- rules --------------------------------------------------------------------
+
+
+class RuleCreate(BaseModel):
+    pattern: str = Field(min_length=2, max_length=200)
+    match_type: RuleMatch = RuleMatch.contains
+    direction: RuleDirection = RuleDirection.any
+    action: RuleAction = RuleAction.category
+    category_id: int | None = None
+
+
+class RuleOut(ORM):
+    id: int
+    pattern: str
+    match_type: RuleMatch
+    direction: RuleDirection
+    action: RuleAction
+    category_id: int | None
+    priority: int
+    is_default: bool
+
+
+# --- reports ------------------------------------------------------------------
+
+
+class CategoryTotal(BaseModel):
+    category_id: int | None
+    total_cents: int
+    count: int
+
+
+class MonthSummary(BaseModel):
+    month: str  # YYYY-MM
+    income_cents: int
+    expense_cents: int  # positive number
+    debt_principal_cents: int
+    transfers_cents: int
+    uncategorized_count: int
+    by_category: list[CategoryTotal]

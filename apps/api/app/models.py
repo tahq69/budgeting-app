@@ -42,6 +42,22 @@ class CategoryKind(StrEnum):
     income = "income"
 
 
+class RuleAction(StrEnum):
+    category = "category"  # set the transaction's category
+    transfer = "transfer"  # money moved to an own account that is not tracked (e.g. savings)
+
+
+class RuleMatch(StrEnum):
+    contains = "contains"
+    equals = "equals"
+
+
+class RuleDirection(StrEnum):
+    any = "any"
+    out = "out"
+    income = "in"
+
+
 class DebtKind(StrEnum):
     loan = "loan"  # consumer or car loan
     mortgage = "mortgage"
@@ -130,17 +146,17 @@ class ImportBatch(Base):
 
 
 class Transfer(Base):
-    """Links the two sides of a move between own accounts (e.g. Swedbank -> Revolut top-up).
+    """Marks money moving between own accounts, so reports don't count it as spending or income.
 
-    Both legs stay as transactions, but reports skip them so the money is not counted as
-    spending on one side and income on the other.
+    Usually two legs (Swedbank -> Revolut top-up: one transaction in each account). A transfer
+    with one leg means the other account is not tracked here (e.g. Krājrīks savings round-ups).
     """
 
     __tablename__ = "transfers"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     household_id: Mapped[int] = mapped_column(ForeignKey("households.id"), index=True)
-    # "auto" when matched by the importer, "manual" when a user linked it.
+    # "auto" when matched by the importer, "rule" from a transfer rule, "manual" by a user.
     matched_by: Mapped[str] = mapped_column(String(10), default="manual")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -164,6 +180,12 @@ class Transaction(Base):
     transfer_id: Mapped[int | None] = mapped_column(ForeignKey("transfers.id"), index=True)
     debt_id: Mapped[int | None] = mapped_column(ForeignKey("debts.id"), index=True)
     import_batch_id: Mapped[int | None] = mapped_column(ForeignKey("import_batches.id"))
+    # Bank-specific meaning from the parser, e.g. "loan_principal" / "loan_interest", and the
+    # reference it carries (loan contract number). Used to link payments to debts.
+    hint: Mapped[str | None] = mapped_column(String(30))
+    reference: Mapped[str | None] = mapped_column(String(100))
+    # True once a user picked the category by hand; rules never overwrite it.
+    category_locked: Mapped[bool] = mapped_column(Boolean, default=False)
     # Stable key for de-duplication on re-import (bank archive code, or a hash of the row).
     external_id: Mapped[str | None] = mapped_column(String(128))
     raw: Mapped[str | None] = mapped_column(Text)  # original row as JSON, for debugging imports
@@ -189,4 +211,28 @@ class Debt(Base):
     minimum_payment_cents: Mapped[int] = mapped_column(Integer, default=0)
     payment_day: Mapped[int | None] = mapped_column(Integer)  # day of month
     is_closed: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CategoryRule(Base):
+    """Auto-categorisation: if the transaction's text matches, set a category or mark a transfer."""
+
+    __tablename__ = "category_rules"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id"), index=True)
+    pattern: Mapped[str] = mapped_column(String(200))  # case-insensitive
+    match_type: Mapped[RuleMatch] = mapped_column(
+        Enum(RuleMatch, native_enum=False, length=10), default=RuleMatch.contains
+    )
+    direction: Mapped[RuleDirection] = mapped_column(
+        Enum(RuleDirection, native_enum=False, length=10), default=RuleDirection.any
+    )
+    action: Mapped[RuleAction] = mapped_column(
+        Enum(RuleAction, native_enum=False, length=10), default=RuleAction.category
+    )
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"))
+    # Lower runs first; user rules (0) beat built-in ones (100).
+    priority: Mapped[int] = mapped_column(Integer, default=0)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -2,11 +2,12 @@ import { Navigate, Route, Routes } from 'react-router'
 import { useMe, useSetupStatus } from './auth'
 import { Layout } from './components/Layout'
 import { Accounts } from './pages/Accounts'
-import { ComingSoon } from './pages/ComingSoon'
 import { Dashboard } from './pages/Dashboard'
 import { Debts } from './pages/Debts'
+import { Import } from './pages/Import'
 import { Login } from './pages/Login'
 import { Settings } from './pages/Settings'
+import { Transactions } from './pages/Transactions'
 import { Setup } from './pages/Setup'
 
 export default function App() {
@@ -25,8 +26,8 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="debts" element={<Debts />} />
         <Route path="accounts" element={<Accounts />} />
-        <Route path="transactions" element={<ComingSoon titleKey="nav.transactions" />} />
-        <Route path="import" element={<ComingSoon titleKey="nav.import" />} />
+        <Route path="transactions" element={<Transactions />} />
+        <Route path="import" element={<Import />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

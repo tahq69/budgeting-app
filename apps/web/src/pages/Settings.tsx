@@ -3,12 +3,14 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type User } from '../api'
 import { ErrorAlert, Field } from '../components/Field'
+import { Rules } from './Rules'
 
 export function Settings() {
   const { t } = useTranslation()
   return (
-    <div className="max-w-xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <h1 className="text-2xl font-bold">{t('settings.title')}</h1>
+      <Rules />
       <Members />
       <ChangePassword />
     </div>

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, type Account, type Debt } from '../api'
+import { MonthSummaryCard } from '../components/MonthSummaryCard'
 import { formatMoney } from '../format'
 
 export function Dashboard() {
@@ -34,6 +35,7 @@ export function Dashboard() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <MonthSummaryCard />
         <section className="card bg-base-100 shadow">
           <div className="card-body">
             <h2 className="card-title">

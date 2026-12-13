@@ -1,0 +1,13 @@
+"Klienta konts";"Ieraksta tips";"Datums";"Saņēmējs/Maksātājs";"Informācija saņēmējam";"Summa";"Valūta";"Debets/Kredīts";"Arhīva kods";"Maksājuma veids";"Refernces numurs";"Dokumenta numurs";
+"LV00HABA0000000000001";"10";"01.03.2026";"";"Sākuma atlikums";"1 000,00";"EUR";"K";"";"AS";"";"";
+"LV00HABA0000000000001";"20";"02.03.2026";"MAXIMA LV R095 LV-1067 Riga";"PIRKUMS 111111******2222 01.03.2026 12.34 EUR (000001) MAXIMA LV R095 LV-1067 Riga";"12,34";"EUR";"D";"2026030200000001";"CTX";"";"";
+"LV00HABA0000000000001";"20";"03.03.2026";"Revolut**0032* D02 R296 Dublin";"PIRKUMS 111111******2222 01.03.2026 400.00 EUR (000002) Revolut**0032* D02 R296 Dublin";"400,00";"EUR";"D";"2026030300000002";"CTX";"";"";
+"LV00HABA0000000000001";"20";"03.03.2026";"JĀNIS BĒRZIŅŠ";"Iemaksa Krājrīkā pēc pirkuma 12.34 EUR /Maxima/01.03.2026";"0,66";"EUR";"D";"2026030300000003";"PRV";"";"";
+"LV00HABA0000000000001";"20";"06.03.2026";"JĀNIS BĒRZIŅŠ";"Aizdevuma pamatsumma: 25-000001-PK";"500,00";"EUR";"D";"2026030600000004";"AZA";"";"";
+"LV00HABA0000000000001";"20";"06.03.2026";"";"Uzkrātie procenti: 25-000001-PK";"300,00";"EUR";"D";"2026030600000004";"AZA";"";"";
+"LV00HABA0000000000001";"20";"10.03.2026";"DARBA DEVĒJS SIA";"Darba alga par 2026.g.februāri";"2 500,00";"EUR";"K";"2026031000000005";"INB";"";"";
+"LV00HABA0000000000001";"20";"11.03.2026";"";"Pamata komplekta mēneša maksa 02.2026";"1,70";"EUR";"D";"2026031100000006";"KOM";"";"";
+"LV00HABA0000000000001";"20";"12.03.2026";"NEZINĀMS VEIKALS";"PIRKUMS 111111******2222 11.03.2026 20.00 EUR (000007) NEZINĀMS VEIKALS";"20,00";"EUR";"D";"2026031200000007";"CTX";"";"";
+"LV00HABA0000000000001";"82";"31.03.2026";"";"Apgrozījums";"1 234,70";"EUR";"D";"";"K2";"";"";
+"LV00HABA0000000000001";"82";"31.03.2026";"";"Apgrozījums";"2 500,00";"EUR";"K";"";"K2";"";"";
+"LV00HABA0000000000001";"86";"31.03.2026";"";"Beigu atlikums";"2 265,30";"EUR";"K";"";"LS";"";"";

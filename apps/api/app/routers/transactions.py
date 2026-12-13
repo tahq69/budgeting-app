@@ -1,0 +1,221 @@
+from datetime import date
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Query, status
+from pydantic import BaseModel
+from sqlalchemy import case, func, or_, select
+
+from app.deps import CurrentUser, DbSession
+from app.models import (
+    Category,
+    CategoryRule,
+    RuleAction,
+    RuleDirection,
+    Transaction,
+    Transfer,
+    User,
+)
+from app.schemas import TransactionOut, TransactionPage, TransactionUpdate, TransferLink
+from app.services.rules import apply_rules
+
+router = APIRouter(prefix="/api", tags=["transactions"])
+
+Kind = Literal["all", "spending", "income", "transfers", "debt"]
+
+
+def month_range(month: str) -> tuple[date, date]:
+    try:
+        year, mon = (int(p) for p in month.split("-"))
+        start = date(year, mon, 1)
+    except ValueError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "month must be YYYY-MM") from e
+    end = date(year + (mon == 12), mon % 12 + 1, 1)
+    return start, end
+
+
+def _get(db: DbSession, user: User, tx_id: int) -> Transaction:
+    tx = db.get(Transaction, tx_id)
+    if tx is None or tx.household_id != user.household_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Transaction not found")
+    return tx
+
+
+@router.get("/transactions", response_model=TransactionPage)
+def list_transactions(
+    user: CurrentUser,
+    db: DbSession,
+    month: str | None = None,
+    account_id: int | None = None,
+    category_id: int | None = None,
+    debt_id: int | None = None,
+    uncategorized: bool = False,
+    kind: Kind = "all",
+    q: str | None = None,
+    limit: int = Query(100, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+) -> TransactionPage:
+    conds = [Transaction.household_id == user.household_id]
+    if month:
+        start, end = month_range(month)
+        conds += [Transaction.booked_on >= start, Transaction.booked_on < end]
+    if account_id:
+        conds.append(Transaction.account_id == account_id)
+    if category_id:
+        children = select(Category.id).where(Category.parent_id == category_id)
+        conds.append(
+            or_(Transaction.category_id == category_id, Transaction.category_id.in_(children))
+        )
+    if debt_id:
+        conds.append(Transaction.debt_id == debt_id)
+    not_transfer = Transaction.transfer_id.is_(None)
+    not_principal = or_(Transaction.hint.is_(None), Transaction.hint != "loan_principal")
+    if uncategorized:
+        conds += [Transaction.category_id.is_(None), not_transfer, not_principal]
+    if kind == "spending":
+        conds += [Transaction.amount_cents < 0, not_transfer, not_principal]
+    elif kind == "income":
+        conds += [Transaction.amount_cents > 0, not_transfer]
+    elif kind == "transfers":
+        conds.append(Transaction.transfer_id.is_not(None))
+    elif kind == "debt":
+        conds.append(Transaction.debt_id.is_not(None))
+    if q:
+        like = f"%{q.strip().lower()}%"
+        conds.append(
+            or_(
+                func.lower(Transaction.description).like(like),
+                func.lower(Transaction.counterparty).like(like),
+                func.lower(Transaction.note).like(like),
+            )
+        )
+
+    net = Transaction.amount_cents - Transaction.fee_cents
+    total, sum_in, sum_out = db.execute(
+        select(
+            func.count(Transaction.id),
+            func.coalesce(func.sum(case((net > 0, net), else_=0)), 0),
+            func.coalesce(func.sum(case((net < 0, net), else_=0)), 0),
+        ).where(*conds)
+    ).one()
+    items = db.scalars(
+        select(Transaction)
+        .where(*conds)
+        .order_by(Transaction.booked_on.desc(), Transaction.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return TransactionPage(
+        items=[TransactionOut.model_validate(t) for t in items],
+        total=total,
+        sum_in_cents=sum_in,
+        sum_out_cents=sum_out,
+    )
+
+
+class TransactionUpdateResult(BaseModel):
+    transaction: TransactionOut
+    similar_updated: int = 0
+
+
+@router.patch("/transactions/{tx_id}", response_model=TransactionUpdateResult)
+def update_transaction(
+    tx_id: int, body: TransactionUpdate, user: CurrentUser, db: DbSession
+) -> TransactionUpdateResult:
+    tx = _get(db, user, tx_id)
+    fields = body.model_fields_set
+    similar = 0
+
+    if body.is_transfer is True and tx.transfer_id is None:
+        transfer = Transfer(household_id=user.household_id, matched_by="manual")
+        db.add(transfer)
+        db.flush()
+        tx.transfer_id = transfer.id
+        tx.category_id = None
+        tx.category_locked = True
+    elif body.is_transfer is False and tx.transfer_id is not None:
+        _unlink(db, tx.transfer_id)
+        tx.category_locked = True
+
+    if "category_id" in fields:
+        if body.category_id is not None:
+            cat = db.get(Category, body.category_id)
+            if cat is None or cat.household_id != user.household_id:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown category")
+            if tx.transfer_id is not None:
+                _unlink(db, tx.transfer_id)
+        tx.category_id = body.category_id
+        tx.category_locked = body.category_id is not None
+
+    if "note" in fields:
+        tx.note = body.note
+
+    remember_transfer = body.is_transfer is True and tx.transfer_id is not None
+    if body.create_rule and (tx.category_id is not None or remember_transfer):
+        pattern = (tx.counterparty or tx.description or "").strip().lower()
+        if len(pattern) >= 2:
+            db.add(
+                CategoryRule(
+                    household_id=user.household_id,
+                    pattern=pattern,
+                    direction=RuleDirection.out if tx.amount_cents < 0 else RuleDirection.income,
+                    action=RuleAction.transfer if remember_transfer else RuleAction.category,
+                    category_id=None if remember_transfer else tx.category_id,
+                    priority=0,
+                )
+            )
+            db.flush()
+            others = db.scalars(
+                select(Transaction).where(
+                    Transaction.household_id == user.household_id,
+                    Transaction.category_id.is_(None),
+                    Transaction.transfer_id.is_(None),
+                    Transaction.id != tx.id,
+                )
+            )
+            stats = apply_rules(db, user.household_id, others)
+            similar = stats["categorized"] + stats["transfers"]
+
+    db.commit()
+    return TransactionUpdateResult(
+        transaction=TransactionOut.model_validate(tx), similar_updated=similar
+    )
+
+
+def _unlink(db: DbSession, transfer_id: int) -> None:
+    for leg in db.scalars(select(Transaction).where(Transaction.transfer_id == transfer_id)):
+        leg.transfer_id = None
+    transfer = db.get(Transfer, transfer_id)
+    if transfer is not None:
+        db.delete(transfer)
+    db.flush()
+
+
+@router.post("/transfers", status_code=status.HTTP_201_CREATED)
+def link_transfer(body: TransferLink, user: CurrentUser, db: DbSession) -> dict[str, int]:
+    """Link two transactions as one move between own accounts."""
+    a, b = (_get(db, user, i) for i in body.transaction_ids)
+    if a.account_id == b.account_id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Pick two different accounts")
+    for tx in (a, b):
+        if tx.transfer_id is not None:
+            _unlink(db, tx.transfer_id)
+    transfer = Transfer(household_id=user.household_id, matched_by="manual")
+    db.add(transfer)
+    db.flush()
+    for tx in (a, b):
+        tx.transfer_id = transfer.id
+        tx.category_id = None
+        tx.category_locked = True
+    db.commit()
+    return {"id": transfer.id}
+
+
+@router.delete("/transfers/{transfer_id}", status_code=status.HTTP_204_NO_CONTENT)
+def unlink_transfer(transfer_id: int, user: CurrentUser, db: DbSession) -> None:
+    transfer = db.get(Transfer, transfer_id)
+    if transfer is None or transfer.household_id != user.household_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Transfer not found")
+    for leg in db.scalars(select(Transaction).where(Transaction.transfer_id == transfer_id)):
+        leg.category_locked = True
+    _unlink(db, transfer_id)
+    db.commit()

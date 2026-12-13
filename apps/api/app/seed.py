@@ -1,8 +1,18 @@
-"""Default categories (Russian) created with a new household."""
+"""Default categories (Russian) and auto-categorisation rules for a household."""
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Category, CategoryKind, Household, User
+from app.models import (
+    Category,
+    CategoryKind,
+    CategoryRule,
+    Household,
+    RuleAction,
+    RuleDirection,
+    RuleMatch,
+    User,
+)
 from app.security import hash_password
 
 DEFAULT_CATEGORIES: dict[CategoryKind, list[tuple[str, str, list[str]]]] = {
@@ -23,6 +33,7 @@ DEFAULT_CATEGORIES: dict[CategoryKind, list[tuple[str, str, list[str]]]] = {
         ("Одежда", "shirt", []),
         ("Дом и быт", "sofa", []),
         ("Подарки", "gift", []),
+        ("Снятие наличных", "banknote", []),
         ("Банковские комиссии", "landmark", []),
         ("Проценты по долгам", "percent", []),
         ("Налоги и пошлины", "receipt", []),
@@ -37,23 +48,220 @@ DEFAULT_CATEGORIES: dict[CategoryKind, list[tuple[str, str, list[str]]]] = {
 }
 
 
+# (category name, patterns). Patterns are matched case-insensitively against
+# "counterparty + description". Tuned to Latvian merchants seen in Swedbank / Revolut statements.
+DEFAULT_CATEGORY_RULES: list[tuple[str, list[str]]] = [
+    ("Проценты по долгам", ["uzkrātie procenti", "uzkratie procenti"]),
+    ("Банковские комиссии", ["komisija", "pamata komplekta", "mēneša maksa", "kartes maksa"]),
+    ("Снятие наличных", ["naudas izsn", "cash withdrawal", "atm withdrawal"]),
+    (
+        "Продукты",
+        [
+            "maxima",
+            "rimi",
+            "lidl",
+            "elvi",
+            "top!",
+            "mego",
+            "aibe",
+            "spar",
+            "coop",
+            "citro",
+            "nelda",
+            "iecenu delikat",
+        ],
+    ),
+    (
+        "Топливо",
+        [
+            "circle k",
+            "neste",
+            "virši",
+            "virsi",
+            "viada",
+            "kurši",
+            "kursi",
+            "dus ",
+            "gotika",
+            "astarte",
+        ],
+    ),
+    ("Парковка", ["mobilly", "europark", "rīgas satiksme stāv", "parking"]),
+    (
+        "Общественный транспорт",
+        ["bolt", "rīgas satiksme", "rigas satiksme", "pasazieru vilciens", "forus", "citybee"],
+    ),
+    ("Обслуживание авто", ["auto precu", "autoprecu", "riepu", "csdd tehn", "autoserviss"]),
+    ("Телефон", ["bite latvija", "bite ", "lmt", "tele2", "tet "]),
+    (
+        "Подписки",
+        [
+            "apple.com/bill",
+            "spotify",
+            "netflix",
+            "youtube",
+            "google",
+            "claude",
+            "openai",
+            "microsoft",
+            "disney",
+        ],
+    ),
+    (
+        "Коммунальные услуги",
+        [
+            "enefit",
+            "latvenergo",
+            "elektrum",
+            "rīgas ūdens",
+            "rigas udens",
+            "gaso",
+            "eco baltia",
+            "clean r",
+            "namu pārvald",
+            "dzīvokļu",
+        ],
+    ),
+    ("Ремонт", ["depo", "optimera", "ksenukai", "buvmaterial", "būvmateriāl", "k-rauta", "ligo-"]),
+    (
+        "Страхование",
+        [
+            "insurance",
+            "apdrošin",
+            "apdrosin",
+            "mans.if.lv",
+            "balta",
+            "ergo insurance",
+            "gjensidige",
+            "compensa",
+            "bta ",
+        ],
+    ),
+    ("Аптека", ["apotheka", "aptieka", "benu", "euroaptieka"]),
+    (
+        "Кафе и рестораны",
+        [
+            "coffee",
+            "kafe",
+            "cafe",
+            "kafejn",
+            "kebab",
+            "street food",
+            "taco",
+            "pizza",
+            "mcdonald",
+            "hesburger",
+            "lido",
+            "wolt",
+            "restor",
+            "bistro",
+        ],
+    ),
+    (
+        "Развлечения",
+        [
+            "steam",
+            "valve",
+            "wargaming",
+            "apollo kino",
+            "forum cinemas",
+            "playvibe",
+            "playstation",
+            "nintendo",
+            "kino",
+        ],
+    ),
+    ("Одежда", ["h&m", "zara", "lindex", "reserved", "sportland", "decathlon", "pepco"]),
+    ("Подарки", ["flowers", "flowerful", "florely", "ziedi", "puķ"]),
+    ("Налоги и пошлины", ["valsts kase", "valsts budzets", "valsts budžets", "(vid)", "csdd"]),
+    ("Зарплата", ["darba alga", "alga par", "salary"]),
+    ("Пособия", ["vsaa", "pabalsts"]),
+]
+
+# Exact matches (whole text equals pattern) for short merchant names that would be too broad.
+DEFAULT_EXACT_RULES: list[tuple[str, list[str]]] = [
+    ("Страхование", ["card payment: if"]),
+]
+
+# Money moved to own accounts that are usually not tracked: not spending.
+DEFAULT_TRANSFER_RULES = [
+    "iemaksa krājrīkā",
+    "iemaksa krajrika",
+    "to investment account",
+    "from investment account",
+    "to savings",
+    "from savings",
+    "krājkont",
+    "ieguldījums fondā",
+    "ieguldijums fonda",
+]
+
+
 def seed_categories(db: Session, household: Household) -> None:
+    """Add any default category that the household does not have yet (safe to run again)."""
+    existing = {
+        (c.kind, c.parent_id, c.name): c
+        for c in db.scalars(select(Category).where(Category.household_id == household.id))
+    }
     for kind, items in DEFAULT_CATEGORIES.items():
         for name, icon, children in items:
-            parent = Category(household_id=household.id, name=name, kind=kind, icon=icon)
-            db.add(parent)
-            db.flush()
+            parent = existing.get((kind, None, name))
+            if parent is None:
+                parent = Category(household_id=household.id, name=name, kind=kind, icon=icon)
+                db.add(parent)
+                db.flush()
             for child in children:
-                db.add(
-                    Category(household_id=household.id, parent_id=parent.id, name=child, kind=kind)
-                )
+                if (kind, parent.id, child) not in existing:
+                    db.add(
+                        Category(
+                            household_id=household.id, parent_id=parent.id, name=child, kind=kind
+                        )
+                    )
+    db.flush()
+
+
+def seed_rules(db: Session, household: Household) -> None:
+    """Create the built-in rules once per household. Users can delete or override them."""
+    if db.scalar(
+        select(CategoryRule.id).where(
+            CategoryRule.household_id == household.id, CategoryRule.is_default.is_(True)
+        )
+    ):
+        return
+    by_name = {
+        c.name: c.id
+        for c in db.scalars(select(Category).where(Category.household_id == household.id))
+    }
+
+    def add(pattern: str, **kw) -> None:
+        db.add(
+            CategoryRule(
+                household_id=household.id, pattern=pattern, priority=100, is_default=True, **kw
+            )
+        )
+
+    for pattern in DEFAULT_TRANSFER_RULES:
+        add(pattern, action=RuleAction.transfer)
+    for name, patterns in DEFAULT_EXACT_RULES:
+        for p in patterns:
+            add(p, match_type=RuleMatch.equals, category_id=by_name[name])
+    for name, patterns in DEFAULT_CATEGORY_RULES:
+        direction = RuleDirection.income if name in ("Зарплата", "Пособия") else RuleDirection.out
+        for p in patterns:
+            add(p, category_id=by_name[name], direction=direction)
+    db.flush()
+
+
+def ensure_defaults(db: Session, household: Household) -> None:
+    seed_categories(db, household)
+    seed_rules(db, household)
 
 
 def create_household(db: Session, name: str, currency: str = "EUR") -> Household:
     household = Household(name=name, currency=currency)
     db.add(household)
     db.flush()
-    seed_categories(db, household)
+    ensure_defaults(db, household)
     return household
 
 

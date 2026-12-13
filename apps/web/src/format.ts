@@ -1,5 +1,6 @@
 const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'EUR' })
 const dateFmt = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium' })
+const shortDateFmt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' })
 
 /** 123456 -> "1 234,56 €" */
 export function formatMoney(cents: number): string {
@@ -8,6 +9,11 @@ export function formatMoney(cents: number): string {
 
 export function formatDate(iso: string): string {
   return dateFmt.format(new Date(iso))
+}
+
+/** "30 нояб." */
+export function formatShortDate(iso: string): string {
+  return shortDateFmt.format(new Date(iso))
 }
 
 /** Parses "1 234,56", "1234.56" or "-12" into cents. Returns null if it is not a number. */

@@ -12,6 +12,7 @@ dependencies = [
     "itsdangerous>=2.2",
     "bcrypt>=4.2",
     "typer>=0.15",
+    "python-multipart>=0.0.34",
 ]
 
 [dependency-groups]

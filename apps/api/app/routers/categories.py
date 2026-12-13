@@ -2,14 +2,17 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
 from app.deps import CurrentUser, DbSession
-from app.models import Category
+from app.models import Category, Household
 from app.schemas import CategoryCreate, CategoryOut
+from app.seed import ensure_defaults
 
 router = APIRouter(prefix="/api/categories", tags=["categories"])
 
 
 @router.get("", response_model=list[CategoryOut])
 def list_categories(user: CurrentUser, db: DbSession) -> list[Category]:
+    ensure_defaults(db, db.get(Household, user.household_id))
+    db.commit()
     return list(
         db.scalars(
             select(Category)

@@ -56,6 +56,16 @@ Packaging as a Home Assistant add-on is planned for step 4.
 Admin commands inside the container: `docker compose exec budget budget --help`
 (for example `budget reset-password igo`).
 
+## Importing statements
+
+- **Swedbank:** internet bank → Konta izraksts → choose period → export **CSV**.
+- **Revolut:** app → account → Statement → **Excel/CSV**.
+
+Upload under **Импорт**. Re-importing an overlapping period is safe: rows already loaded are skipped.
+After each import the app pairs transfers between your accounts, links loan payments to debts by
+contract number, applies category rules, and checks the balance against the statement.
+Parsers live in `apps/api/app/importers/`; built-in rules in `apps/api/app/seed.py`.
+
 ## Privacy
 
 `statements/`, `data/` and `.env` are git-ignored: real bank statements and the database never go into the repo.
@@ -64,6 +74,6 @@ Tests use made-up data only.
 ## Roadmap
 
 1. **Foundation** — data model, logins for the family, accounts, debts, Russian UI, Docker. ✅
-2. **Imports and crosschecks** — Swedbank CSV and Revolut CSV import, duplicate detection, category rules, and matching transfers between own accounts (Swedbank → Revolut top-ups, Krājrīks round-ups) so they are not counted as spending.
+2. **Imports and crosschecks** — Swedbank CSV and Revolut CSV import, duplicate detection, category rules, and matching transfers between own accounts (Swedbank → Revolut top-ups, Krājrīks round-ups) so they are not counted as spending. ✅
 3. **Debt payoff** — link loan payments from statements (principal and interest) to debts, snowball vs avalanche plans, payoff dates.
 4. **Budgets, savings and phone access** — monthly category budgets, savings goals, Home Assistant add-on.

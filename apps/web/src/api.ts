@@ -85,3 +85,121 @@ export const api = {
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   delete: (path: string) => request<void>('DELETE', path),
 }
+
+export type CategoryKind = 'expense' | 'income'
+
+export interface Category {
+  id: number
+  name: string
+  kind: CategoryKind
+  parent_id: number | null
+  icon: string | null
+}
+
+export interface Transaction {
+  id: number
+  account_id: number
+  booked_on: string
+  occurred_at: string | null
+  amount_cents: number
+  fee_cents: number
+  currency: string
+  counterparty: string | null
+  description: string
+  note: string | null
+  category_id: number | null
+  category_locked: boolean
+  transfer_id: number | null
+  debt_id: number | null
+  hint: string | null
+  reference: string | null
+}
+
+export interface TransactionPage {
+  items: Transaction[]
+  total: number
+  sum_in_cents: number
+  sum_out_cents: number
+}
+
+export interface ImportPreview {
+  source: string
+  institution: string
+  account_identifier: string | null
+  period_start: string | null
+  period_end: string | null
+  rows: number
+  rows_new: number | null
+  rows_ignored: number
+  opening_balance_cents: number | null
+  closing_balance_cents: number | null
+  suggested_account_id: number | null
+}
+
+export interface ImportResult {
+  batch_id: number
+  rows_total: number
+  rows_imported: number
+  rows_duplicate: number
+  rows_ignored: number
+  categorized: number
+  transfers_matched: number
+  transfers_by_rule: number
+  debt_payments_linked: number
+  uncategorized: number
+  opening_balance_set: boolean
+  statement_closing_cents: number | null
+  account_balance_cents: number
+  unknown_loans: string[]
+}
+
+export interface ImportBatch {
+  id: number
+  account_id: number
+  source: string
+  filename: string
+  rows_total: number
+  rows_imported: number
+  rows_skipped: number
+  created_at: string
+}
+
+export type RuleAction = 'category' | 'transfer'
+export type RuleDirection = 'any' | 'out' | 'income'
+
+export interface Rule {
+  id: number
+  pattern: string
+  match_type: 'contains' | 'equals'
+  direction: RuleDirection
+  action: RuleAction
+  category_id: number | null
+  priority: number
+  is_default: boolean
+}
+
+export interface MonthSummary {
+  month: string
+  income_cents: number
+  expense_cents: number
+  debt_principal_cents: number
+  transfers_cents: number
+  uncategorized_count: number
+  by_category: { category_id: number | null; total_cents: number; count: number }[]
+}
+
+/** Multipart upload (statement files). */
+export async function upload<T>(path: string, form: FormData): Promise<T> {
+  const res = await fetch(`/api${path}`, { method: 'POST', body: form, credentials: 'same-origin' })
+  if (!res.ok) {
+    let detail = res.statusText
+    try {
+      const data = await res.json()
+      detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(res.status, detail)
+  }
+  return (await res.json()) as T
+}
