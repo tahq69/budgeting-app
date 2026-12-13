@@ -1,8 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { api, type Me } from '../api'
-import { ErrorAlert, Field } from '../components/Field'
+import { ErrorAlert } from '../components/ErrorAlert'
 import { AuthCard } from './Login'
 
 export function Setup() {
@@ -28,27 +31,31 @@ export function Setup() {
     setup.mutate()
   }
   return (
-    <AuthCard title={t('auth.setupTitle')}>
-      <p className="text-base-content/70 text-sm">{t('auth.setupHint')}</p>
-      <form onSubmit={submit} className="space-y-1">
-        <ErrorAlert error={setup.error} />
-        <Field label={t('auth.householdName')}>
-          <input className="input w-full" required value={form.household_name} onChange={set('household_name')} />
-        </Field>
-        <Field label={t('auth.displayName')}>
-          <input className="input w-full" required value={form.display_name} onChange={set('display_name')} />
-        </Field>
-        <Field label={t('auth.username')}>
-          <input className="input w-full" required autoCapitalize="none" pattern="[A-Za-z0-9_.\-]+"
-            value={form.username} onChange={set('username')} />
-        </Field>
-        <Field label={t('auth.password')} hint="≥ 8">
-          <input className="input w-full" type="password" required minLength={8}
-            autoComplete="new-password" value={form.password} onChange={set('password')} />
-        </Field>
-        <button className="btn btn-primary mt-4 w-full" disabled={setup.isPending}>
-          {t('auth.create')}
-        </button>
+    <AuthCard title={t('auth.setupTitle')} description={t('auth.setupHint')}>
+      <form onSubmit={submit}>
+        <FieldGroup>
+          <ErrorAlert error={setup.error} />
+          <Field>
+            <FieldLabel htmlFor="household">{t('auth.householdName')}</FieldLabel>
+            <Input id="household" required value={form.household_name} onChange={set('household_name')} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="display">{t('auth.displayName')}</FieldLabel>
+            <Input id="display" required value={form.display_name} onChange={set('display_name')} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="username">{t('auth.username')}</FieldLabel>
+            <Input id="username" required autoCapitalize="none" pattern="[A-Za-z0-9_.\-]+"
+              value={form.username} onChange={set('username')} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="password">{t('auth.password')}</FieldLabel>
+            <Input id="password" type="password" required minLength={8} autoComplete="new-password"
+              value={form.password} onChange={set('password')} />
+            <FieldDescription>{t('auth.passwordHint')}</FieldDescription>
+          </Field>
+          <Button type="submit" className="w-full" disabled={setup.isPending}>{t('auth.create')}</Button>
+        </FieldGroup>
       </form>
     </AuthCard>
   )

@@ -1,13 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { api, type Account, type Debt } from '../api'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
+import { api, type Debt } from '../api'
 import { MonthSummaryCard } from '../components/MonthSummaryCard'
+import { PageHeader } from '../components/PageHeader'
 import { formatMoney } from '../format'
+import { useAccounts } from '../queries'
 
 export function Dashboard() {
   const { t } = useTranslation()
-  const accounts = useQuery({ queryKey: ['accounts'], queryFn: () => api.get<Account[]>('/accounts') })
+  const accounts = useAccounts()
   const debts = useQuery({ queryKey: ['debts'], queryFn: () => api.get<Debt[]>('/debts') })
 
   const active = (accounts.data ?? []).filter((a) => !a.is_archived && a.type !== 'loan')
@@ -18,60 +22,63 @@ export function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">{t('nav.dashboard')}</h1>
-      <div className="stats stats-vertical sm:stats-horizontal bg-base-100 w-full shadow">
-        <div className="stat">
-          <div className="stat-title">{t('dashboard.totalDebt')}</div>
-          <div className="stat-value text-error">{formatMoney(debtTotal)}</div>
-        </div>
-        <div className="stat">
-          <div className="stat-title">{t('dashboard.monthlyMinimum')}</div>
-          <div className="stat-value">{formatMoney(minimum)}</div>
-        </div>
-        <div className="stat">
-          <div className="stat-title">{t('dashboard.netWorth')}</div>
-          <div className="stat-value text-success">{formatMoney(cash)}</div>
-        </div>
+      <PageHeader title={t('nav.dashboard')} />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Stat label={t('dashboard.totalDebt')} value={formatMoney(debtTotal)} className="text-negative" />
+        <Stat label={t('dashboard.monthlyMinimum')} value={formatMoney(minimum)} />
+        <Stat label={t('dashboard.netWorth')} value={formatMoney(cash)} className="text-positive" />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <MonthSummaryCard />
-        <section className="card bg-base-100 shadow">
-          <div className="card-body">
-            <h2 className="card-title">
-              <Link to="/debts" className="link-hover">{t('dashboard.debts')}</Link>
-            </h2>
-            {openDebts.length === 0 && <p className="text-base-content/60">{t('dashboard.noDebts')}</p>}
+      <MonthSummaryCard />
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle><Link to="/debts" className="hover:underline">{t('dashboard.debts')}</Link></CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {openDebts.length === 0 && <p className="text-muted-foreground text-sm">{t('dashboard.noDebts')}</p>}
             {openDebts.map((d) => {
               const paid = d.original_amount_cents - d.current_balance_cents
               const pct = d.original_amount_cents ? Math.round((paid / d.original_amount_cents) * 100) : 0
               return (
-                <div key={d.id}>
+                <div key={d.id} className="space-y-1">
                   <div className="flex justify-between text-sm">
                     <span>{d.name}</span>
                     <span>{formatMoney(d.current_balance_cents)}</span>
                   </div>
-                  <progress className="progress progress-success w-full" value={pct} max={100} />
+                  <Progress value={pct} className="[&>[data-slot=progress-indicator]]:bg-positive" />
                 </div>
               )
             })}
-          </div>
-        </section>
-        <section className="card bg-base-100 shadow">
-          <div className="card-body">
-            <h2 className="card-title">
-              <Link to="/accounts" className="link-hover">{t('dashboard.accounts')}</Link>
-            </h2>
-            {active.length === 0 && <p className="text-base-content/60">{t('dashboard.noAccounts')}</p>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle><Link to="/accounts" className="hover:underline">{t('dashboard.accounts')}</Link></CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {active.length === 0 && <p className="text-muted-foreground text-sm">{t('dashboard.noAccounts')}</p>}
             {active.map((a) => (
-              <div key={a.id} className="flex justify-between">
+              <div key={a.id} className="flex justify-between text-sm">
                 <span>{a.name}</span>
-                <span>{formatMoney(a.balance_cents)}</span>
+                <span className="font-medium">{formatMoney(a.balance_cents)}</span>
               </div>
             ))}
-          </div>
-        </section>
+          </CardContent>
+        </Card>
       </div>
     </div>
+  )
+}
+
+function Stat({ label, value, className = '' }: { label: string; value: string; className?: string }) {
+  return (
+    <Card className="gap-1 py-4">
+      <CardHeader className="px-4">
+        <CardDescription>{label}</CardDescription>
+        <CardTitle className={`text-2xl tabular-nums ${className}`}>{value}</CardTitle>
+      </CardHeader>
+    </Card>
   )
 }

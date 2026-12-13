@@ -2,8 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 import { api, type Category, type CategoryKind } from '../../api'
-import { ErrorAlert } from '../../components/Field'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { ErrorAlert } from '../../components/ErrorAlert'
 import { useCategories } from '../../queries'
 import { SettingsPage } from './SettingsPage'
 
@@ -19,15 +26,15 @@ export function CategoriesSettings() {
       <ErrorAlert error={categories.error} />
       <div className="grid gap-4 lg:grid-cols-2">
         {(['expense', 'income'] as CategoryKind[]).map((kind) => (
-          <section key={kind} className="card bg-base-100 shadow">
-            <div className="card-body gap-1 p-4">
-              <h2 className="card-title text-base">{t(`tx.kinds.${kind}`)}</h2>
+          <Card key={kind} className="self-start">
+            <CardHeader><CardTitle>{t(`tx.kinds.${kind}`)}</CardTitle></CardHeader>
+            <CardContent className="space-y-1">
               {(categories.data ?? [])
                 .filter((c) => c.kind === kind && c.parent_id === null)
                 .map((root) => (
                   <div key={root.id}>
                     <Row cat={root} usage={usage.data} />
-                    <div className="border-base-200 ml-4 border-l pl-2">
+                    <div className="ml-3 border-l pl-3">
                       {(categories.data ?? [])
                         .filter((c) => c.parent_id === root.id)
                         .map((child) => <Row key={child.id} cat={child} usage={usage.data} />)}
@@ -36,8 +43,8 @@ export function CategoriesSettings() {
                   </div>
                 ))}
               <AddForm kind={kind} parentId={null} />
-            </div>
-          </section>
+            </CardContent>
+          </Card>
         ))}
       </div>
     </SettingsPage>
@@ -65,36 +72,34 @@ function Row({ cat, usage }: { cat: Category; usage?: Record<string, number> }) 
       setEditing(false)
       refresh()
     },
+    onError: (e) => toast.error(e.message),
   })
   const remove = useMutation({ mutationFn: () => api.delete(`/categories/${cat.id}`), onSuccess: refresh })
   const count = usage?.[String(cat.id)] ?? 0
-  const confirmDelete = () => {
-    const msg = cat.parent_id === null ? t('categories.confirmRootDelete', { name: cat.name, count })
-      : t('categories.confirmDelete', { name: cat.name, count })
-    if (window.confirm(msg)) remove.mutate()
-  }
+  const isRoot = cat.parent_id === null
 
   if (editing) {
     return (
-      <form className="flex items-center gap-1 py-1"
-        onSubmit={(e) => { e.preventDefault(); rename.mutate() }}>
-        <input className="input input-xs flex-1" autoFocus required value={name}
-          onChange={(e) => setName(e.target.value)} />
-        <button className="btn btn-ghost btn-xs" aria-label={t('common.save')}><Check size={14} /></button>
-        <button type="button" className="btn btn-ghost btn-xs" aria-label={t('common.cancel')}
-          onClick={() => { setEditing(false); setName(cat.name) }}><X size={14} /></button>
-        {rename.error && <span className="text-error text-xs">{rename.error.message}</span>}
+      <form className="flex items-center gap-1 py-1" onSubmit={(e) => { e.preventDefault(); rename.mutate() }}>
+        <Input className="h-8" autoFocus required value={name} onChange={(e) => setName(e.target.value)} />
+        <Button type="submit" variant="ghost" size="icon-sm" aria-label={t('common.save')}><Check /></Button>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={t('common.cancel')}
+          onClick={() => { setEditing(false); setName(cat.name) }}><X /></Button>
       </form>
     )
   }
   return (
-    <div className="group hover:bg-base-200 flex items-center gap-2 rounded px-1 py-1">
-      <span className={`flex-1 ${cat.parent_id === null ? 'font-medium' : 'text-sm'}`}>{cat.name}</span>
-      {count > 0 && <span className="badge badge-ghost badge-sm" title={t('categories.used')}>{count}</span>}
-      <button className="btn btn-ghost btn-xs opacity-60 group-hover:opacity-100" onClick={() => setEditing(true)}
-        aria-label={t('common.edit')}><Pencil size={13} /></button>
-      <button className="btn btn-ghost btn-xs text-error opacity-60 group-hover:opacity-100" onClick={confirmDelete}
-        aria-label={t('common.delete')}><Trash2 size={13} /></button>
+    <div className="group hover:bg-muted/50 flex items-center gap-2 rounded-md px-2 py-1">
+      <span className={cn('flex-1', isRoot ? 'font-medium' : 'text-sm')}>{cat.name}</span>
+      {count > 0 && <Badge variant="secondary" title={t('categories.used')}>{count}</Badge>}
+      <Button variant="ghost" size="icon-xs" className="opacity-50 group-hover:opacity-100"
+        onClick={() => setEditing(true)} aria-label={t('common.edit')}><Pencil /></Button>
+      <ConfirmDialog
+        trigger={<Button variant="ghost" size="icon-xs" className="text-destructive opacity-50 group-hover:opacity-100"
+          aria-label={t('common.delete')}><Trash2 /></Button>}
+        title={t('categories.deleteTitle', { name: cat.name })}
+        description={isRoot ? t('categories.confirmRootDelete', { count }) : t('categories.confirmDelete', { count })}
+        onConfirm={() => remove.mutate()} />
     </div>
   )
 }
@@ -111,6 +116,7 @@ function AddForm({ kind, parentId, small }: { kind: CategoryKind; parentId: numb
       setOpen(false)
       refresh()
     },
+    onError: (e) => toast.error(e.message),
   })
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -118,19 +124,18 @@ function AddForm({ kind, parentId, small }: { kind: CategoryKind; parentId: numb
   }
   if (!open) {
     return (
-      <button className={`btn btn-ghost ${small ? 'btn-xs text-base-content/50' : 'btn-sm mt-2 self-start'}`}
+      <Button variant="ghost" size={small ? 'xs' : 'sm'} className={cn(small && 'text-muted-foreground', !small && 'mt-2')}
         onClick={() => setOpen(true)}>
-        <Plus size={small ? 12 : 14} /> {small ? t('categories.addSub') : t('categories.add')}
-      </button>
+        <Plus /> {small ? t('categories.addSub') : t('categories.add')}
+      </Button>
     )
   }
   return (
     <form onSubmit={submit} className="flex items-center gap-1 py-1">
-      <input className="input input-xs flex-1" autoFocus required placeholder={t('categories.name')}
-        value={name} onChange={(e) => setName(e.target.value)} />
-      <button className="btn btn-primary btn-xs" disabled={add.isPending}>{t('common.add')}</button>
-      <button type="button" className="btn btn-ghost btn-xs" onClick={() => setOpen(false)}><X size={14} /></button>
-      {add.error && <span className="text-error text-xs">{add.error.message}</span>}
+      <Input className="h-8" autoFocus required placeholder={t('categories.name')} value={name}
+        onChange={(e) => setName(e.target.value)} />
+      <Button type="submit" size="sm" disabled={add.isPending}>{t('common.add')}</Button>
+      <Button type="button" variant="ghost" size="icon-sm" onClick={() => setOpen(false)}><X /></Button>
     </form>
   )
 }

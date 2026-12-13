@@ -1,46 +1,58 @@
 import { useTranslation } from 'react-i18next'
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
+import { cn } from '@/lib/utils'
 import type { Category, CategoryKind } from '../api'
 
-/** Category dropdown grouped by parent. Shows both kinds unless `kind` is given. */
+/**
+ * Category picker grouped by parent. A native select (shadcn NativeSelect) because the list is
+ * long and the phone's own picker handles that best.
+ */
 export function CategorySelect({
   categories,
   value,
   onChange,
   kind,
-  className = 'select select-sm w-full',
+  size = 'default',
+  className,
   emptyLabel,
+  highlightEmpty,
+  id,
 }: {
   categories: Category[]
   value: number | null
   onChange: (id: number | null) => void
   kind?: CategoryKind
+  size?: 'sm' | 'default'
   className?: string
   emptyLabel?: string
+  highlightEmpty?: boolean
+  id?: string
 }) {
   const { t } = useTranslation()
-  const roots = categories.filter((c) => c.parent_id === null && (!kind || c.kind === kind))
   const kinds: CategoryKind[] = kind ? [kind] : ['expense', 'income']
   return (
-    <select
-      className={className}
+    <NativeSelect
+      id={id}
+      size={size}
+      className={cn('w-full', highlightEmpty && value === null && 'border-warning', className)}
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
     >
-      <option value="">{emptyLabel ?? t('tx.noCategory')}</option>
+      <NativeSelectOption value="">{emptyLabel ?? t('tx.noCategory')}</NativeSelectOption>
       {kinds.map((k) => (
-        <optgroup key={k} label={t(`tx.kinds.${k}`)}>
-          {roots
-            .filter((r) => r.kind === k)
+        <NativeSelectOptGroup key={k} label={t(`tx.kinds.${k}`)}>
+          {categories
+            .filter((r) => r.parent_id === null && r.kind === k)
             .flatMap((r) => [
-              <option key={r.id} value={r.id}>{r.name}</option>,
+              <NativeSelectOption key={r.id} value={r.id}>{r.name}</NativeSelectOption>,
               ...categories
                 .filter((c) => c.parent_id === r.id)
                 .map((c) => (
-                  <option key={c.id} value={c.id}>{'   '}{c.name}</option>
+                  <NativeSelectOption key={c.id} value={c.id}>{'   '}{c.name}</NativeSelectOption>
                 )),
             ])}
-        </optgroup>
+        </NativeSelectOptGroup>
       ))}
-    </select>
+    </NativeSelect>
   )
 }

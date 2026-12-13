@@ -1,10 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, FileUp, Undo2 } from 'lucide-react'
+import { CheckCircle2, FileUp, Info, Undo2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Spinner } from '@/components/ui/spinner'
+import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 import { api, upload, type ImportBatch, type ImportPreview, type ImportResult } from '../api'
-import { ErrorAlert, Field } from '../components/Field'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { ErrorAlert } from '../components/ErrorAlert'
+import { PageHeader } from '../components/PageHeader'
 import { formatDate, formatMoney } from '../format'
 import { useAccounts } from '../queries'
 
@@ -14,15 +24,9 @@ export function Import() {
   const accounts = useAccounts()
   const inputRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
+  const [dragging, setDragging] = useState(false)
   const [accountId, setAccountId] = useState<number | null>(null)
   const [result, setResult] = useState<ImportResult | null>(null)
-
-  const form = (withAccount: boolean) => {
-    const f = new FormData()
-    f.append('file', file!)
-    if (withAccount && accountId) f.append('account_id', String(accountId))
-    return f
-  }
 
   const preview = useMutation({
     mutationFn: (f: File) => {
@@ -34,7 +38,12 @@ export function Import() {
   })
 
   const run = useMutation({
-    mutationFn: () => upload<ImportResult>('/imports', form(true)),
+    mutationFn: () => {
+      const data = new FormData()
+      data.append('file', file!)
+      data.append('account_id', String(accountId))
+      return upload<ImportResult>('/imports', data)
+    },
     onSuccess: (r) => {
       setResult(r)
       setFile(null)
@@ -56,75 +65,77 @@ export function Import() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <h1 className="text-2xl font-bold">{t('import.title')}</h1>
+      <PageHeader title={t('import.title')} description={t('import.hint')} />
 
-      <section className="card bg-base-100 shadow">
-        <div className="card-body">
-          <p className="text-base-content/70 text-sm">{t('import.hint')}</p>
+      <Card>
+        <CardContent className="space-y-4">
           <label
-            className="border-base-300 hover:border-primary flex cursor-pointer flex-col items-center gap-2 rounded-box border-2 border-dashed p-6 text-center"
-            onDragOver={(e) => e.preventDefault()}
+            className={cn(
+              'hover:border-primary flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed p-8 text-center transition-colors',
+              dragging && 'border-primary bg-muted',
+            )}
+            onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+            onDragLeave={() => setDragging(false)}
             onDrop={(e) => {
               e.preventDefault()
+              setDragging(false)
               pick(e.dataTransfer.files[0] ?? null)
             }}
           >
-            <FileUp className="text-base-content/50" />
-            <span>{file ? file.name : t('import.choose')}</span>
+            <FileUp className="text-muted-foreground" />
+            <span className="text-sm">{file ? file.name : t('import.choose')}</span>
             <input ref={inputRef} type="file" accept=".csv,text/csv" className="hidden"
               onChange={(e) => pick(e.target.files?.[0] ?? null)} />
           </label>
 
-          {preview.isPending && <span className="loading loading-dots" />}
+          {preview.isPending && <Spinner />}
           <ErrorAlert error={preview.error ?? run.error} />
 
           {p && file && (
-            <div className="space-y-3">
-              <div className="stats stats-vertical sm:stats-horizontal bg-base-200 w-full">
-                <div className="stat">
-                  <div className="stat-title">{t('import.bank')}</div>
-                  <div className="stat-value text-lg">{p.institution}</div>
-                  <div className="stat-desc">{p.account_identifier}</div>
-                </div>
-                <div className="stat">
-                  <div className="stat-title">{t('import.period')}</div>
-                  <div className="stat-value text-lg">
-                    {p.period_start && p.period_end
-                      ? `${formatDate(p.period_start)} – ${formatDate(p.period_end)}` : '—'}
-                  </div>
-                </div>
-                <div className="stat">
-                  <div className="stat-title">{t('import.rows')}</div>
-                  <div className="stat-value text-lg">{p.rows}</div>
-                  {p.rows_new !== null && (
-                    <div className="stat-desc">{t('import.new', { count: p.rows_new })}</div>
-                  )}
-                </div>
+            <div className="space-y-4">
+              <div className="grid gap-4 rounded-lg border p-4 sm:grid-cols-3">
+                <Fact label={t('import.bank')} value={p.institution} hint={p.account_identifier} />
+                <Fact label={t('import.period')}
+                  value={p.period_start && p.period_end ? `${formatDate(p.period_start)} – ${formatDate(p.period_end)}` : '—'} />
+                <Fact label={t('import.rows')} value={String(p.rows)}
+                  hint={p.rows_new !== null ? t('import.new', { count: p.rows_new }) : null} />
               </div>
-              <Field label={t('import.account')}>
-                <select className="select w-full" value={accountId ?? ''}
+              <Field>
+                <FieldLabel htmlFor="imp-account">{t('import.account')}</FieldLabel>
+                <NativeSelect id="imp-account" className="w-full" value={accountId ?? ''}
                   onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : null)}>
-                  <option value="">{t('import.pickAccount')}</option>
-                  {activeAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-                </select>
+                  <NativeSelectOption value="">{t('import.pickAccount')}</NativeSelectOption>
+                  {activeAccounts.map((a) => <NativeSelectOption key={a.id} value={a.id}>{a.name}</NativeSelectOption>)}
+                </NativeSelect>
               </Field>
               {activeAccounts.length === 0 && (
-                <div className="alert alert-warning alert-soft">
-                  <span>{t('import.noAccounts')} <Link className="link" to="/accounts">{t('nav.accounts')}</Link></span>
-                </div>
+                <Alert>
+                  <Info />
+                  <AlertDescription>
+                    <span>{t('import.noAccounts')} <Link className="underline" to="/accounts">{t('nav.accounts')}</Link></span>
+                  </AlertDescription>
+                </Alert>
               )}
-              <button className="btn btn-primary" disabled={!accountId || run.isPending}
-                onClick={() => run.mutate()}>
-                {run.isPending && <span className="loading loading-spinner loading-sm" />}
-                {t('import.run')}
-              </button>
+              <Button disabled={!accountId || run.isPending} onClick={() => run.mutate()}>
+                {run.isPending && <Spinner />} {t('import.run')}
+              </Button>
             </div>
           )}
-        </div>
-      </section>
+        </CardContent>
+      </Card>
 
       {result && <ResultCard result={result} />}
       <History />
+    </div>
+  )
+}
+
+function Fact({ label, value, hint }: { label: string; value: string; hint?: string | null }) {
+  return (
+    <div>
+      <div className="text-muted-foreground text-xs">{label}</div>
+      <div className="font-semibold">{value}</div>
+      {hint && <div className="text-muted-foreground text-xs">{hint}</div>}
     </div>
   )
 }
@@ -133,10 +144,12 @@ function ResultCard({ result: r }: { result: ImportResult }) {
   const { t } = useTranslation()
   const reconciled = r.statement_closing_cents === null || r.statement_closing_cents === r.account_balance_cents
   return (
-    <section className="card bg-base-100 shadow">
-      <div className="card-body gap-3">
-        <h2 className="card-title"><CheckCircle2 className="text-success" /> {t('import.done')}</h2>
-        <ul className="space-y-1 text-sm">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><CheckCircle2 className="text-positive size-5" /> {t('import.done')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <ul className="list-disc space-y-1 pl-5 text-sm">
           <li>{t('import.r.imported', { count: r.rows_imported })}</li>
           {r.rows_duplicate > 0 && <li>{t('import.r.duplicates', { count: r.rows_duplicate })}</li>}
           {r.rows_ignored > 0 && <li>{t('import.r.ignored', { count: r.rows_ignored })}</li>}
@@ -146,30 +159,35 @@ function ResultCard({ result: r }: { result: ImportResult }) {
           {r.debt_payments_linked > 0 && <li>{t('import.r.debts', { count: r.debt_payments_linked })}</li>}
         </ul>
         {r.statement_closing_cents !== null && (
-          <div className={`alert alert-soft ${reconciled ? 'alert-success' : 'alert-warning'}`}>
-            {reconciled
-              ? t('import.r.reconciled', { amount: formatMoney(r.account_balance_cents) })
-              : t('import.r.mismatch', {
-                  statement: formatMoney(r.statement_closing_cents),
-                  app: formatMoney(r.account_balance_cents),
-                })}
-          </div>
+          <Alert variant={reconciled ? 'default' : 'destructive'}>
+            {reconciled ? <CheckCircle2 /> : <Info />}
+            <AlertDescription>
+              {reconciled
+                ? t('import.r.reconciled', { amount: formatMoney(r.account_balance_cents) })
+                : t('import.r.mismatch', { statement: formatMoney(r.statement_closing_cents), app: formatMoney(r.account_balance_cents) })}
+            </AlertDescription>
+          </Alert>
         )}
         {r.unknown_loans.length > 0 && (
-          <div className="alert alert-info alert-soft">
-            <span>
-              {t('import.r.unknownLoans', { refs: r.unknown_loans.join(', ') })}{' '}
-              <Link className="link" to="/debts">{t('nav.debts')}</Link>
-            </span>
-          </div>
+          <Alert>
+            <Info />
+            <AlertDescription>
+              <span>
+                {t('import.r.unknownLoans', { refs: r.unknown_loans.join(', ') })}{' '}
+                <Link className="underline" to="/debts">{t('nav.debts')}</Link>
+              </span>
+            </AlertDescription>
+          </Alert>
         )}
-        {r.uncategorized > 0 && (
-          <Link className="btn btn-outline btn-sm self-start" to="/transactions?uncategorized=1">
-            {t('import.r.review', { count: r.uncategorized })}
-          </Link>
-        )}
-      </div>
-    </section>
+      </CardContent>
+      {r.uncategorized > 0 && (
+        <CardFooter>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/transactions?uncategorized=1">{t('import.r.review', { count: r.uncategorized })}</Link>
+          </Button>
+        </CardFooter>
+      )}
+    </Card>
   )
 }
 
@@ -184,34 +202,34 @@ function History() {
   })
   if (!batches.data?.length) return null
   return (
-    <section className="card bg-base-100 shadow">
-      <div className="card-body">
-        <h2 className="card-title">{t('import.history')}</h2>
-        <div className="overflow-x-auto">
-          <table className="table table-sm">
-            <tbody>
-              {batches.data.map((b) => (
-                <tr key={b.id}>
-                  <td className="whitespace-nowrap">{formatDate(b.created_at)}</td>
-                  <td>
-                    <div className="max-w-56 truncate">{b.filename}</div>
-                    <div className="text-base-content/60 text-xs">
-                      {accounts.data?.find((a) => a.id === b.account_id)?.name}
-                    </div>
-                  </td>
-                  <td className="text-right">{t('import.added', { count: b.rows_imported })}</td>
-                  <td className="text-right">
-                    <button className="btn btn-ghost btn-xs" disabled={undo.isPending}
-                      onClick={() => { if (window.confirm(t('import.undoConfirm'))) undo.mutate(b.id) }}>
-                      <Undo2 size={14} /> {t('import.undo')}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('import.history')}</CardTitle>
+        <CardDescription>{t('import.historyHint')}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Table>
+          <TableBody>
+            {batches.data.map((b) => (
+              <TableRow key={b.id}>
+                <TableCell className="whitespace-nowrap">{formatDate(b.created_at)}</TableCell>
+                <TableCell>
+                  <div className="max-w-56 truncate">{b.filename}</div>
+                  <div className="text-muted-foreground text-xs">{accounts.data?.find((a) => a.id === b.account_id)?.name}</div>
+                </TableCell>
+                <TableCell className="text-right">{t('import.added', { count: b.rows_imported })}</TableCell>
+                <TableCell className="text-right">
+                  <ConfirmDialog
+                    trigger={<Button variant="ghost" size="sm" disabled={undo.isPending}><Undo2 /> {t('import.undo')}</Button>}
+                    title={t('import.undoConfirm')}
+                    confirmLabel={t('import.undo')}
+                    onConfirm={() => undo.mutate(b.id)} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
   )
 }

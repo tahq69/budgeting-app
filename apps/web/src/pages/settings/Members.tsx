@@ -1,27 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table'
 import { api, type User } from '../../api'
-import { ErrorAlert, Field } from '../../components/Field'
+import { ErrorAlert } from '../../components/ErrorAlert'
 import { SettingsPage } from './SettingsPage'
 
-export function MembersSettings() {
-  return (
-    <SettingsPage section="members">
-      <Members />
-    </SettingsPage>
-  )
-}
+const EMPTY = { display_name: '', username: '', password: '' }
 
-function Members() {
+export function MembersSettings() {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const users = useQuery({ queryKey: ['users'], queryFn: () => api.get<User[]>('/users') })
-  const [form, setForm] = useState({ display_name: '', username: '', password: '' })
+  const [form, setForm] = useState(EMPTY)
   const add = useMutation({
     mutationFn: () => api.post('/users', form),
     onSuccess: () => {
-      setForm({ display_name: '', username: '', password: '' })
+      setForm(EMPTY)
+      toast.success(t('settings.memberAdded'))
       void qc.invalidateQueries({ queryKey: ['users'] })
     },
   })
@@ -30,37 +31,47 @@ function Members() {
     add.mutate()
   }
   return (
-    <section className="card bg-base-100 shadow">
-      <div className="card-body">
-        <ul className="list">
-          {users.data?.map((u) => (
-            <li key={u.id} className="list-row">
-              <span className="font-medium">{u.display_name}</span>
-              <span className="text-base-content/60">{u.username}</span>
-            </li>
-          ))}
-        </ul>
-        <form onSubmit={submit} className="mt-2">
-          <h3 className="font-semibold">{t('settings.addMember')}</h3>
-          <ErrorAlert error={add.error} />
-          {add.isSuccess && <div className="alert alert-success alert-soft">{t('settings.memberAdded')}</div>}
-          <div className="grid gap-x-3 sm:grid-cols-3">
-            <Field label={t('auth.displayName')}>
-              <input className="input w-full" required value={form.display_name}
-                onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
-            </Field>
-            <Field label={t('auth.username')}>
-              <input className="input w-full" required autoCapitalize="none" pattern="[A-Za-z0-9_.\-]+"
-                value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
-            </Field>
-            <Field label={t('auth.password')}>
-              <input className="input w-full" type="password" required minLength={8} autoComplete="new-password"
-                value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-            </Field>
-          </div>
-          <button className="btn btn-primary btn-sm mt-3" disabled={add.isPending}>{t('common.add')}</button>
-        </form>
-      </div>
-    </section>
+    <SettingsPage section="members">
+      <Card className="py-0">
+        <Table>
+          <TableBody>
+            {users.data?.map((u) => (
+              <TableRow key={u.id}>
+                <TableCell className="pl-4 font-medium">{u.display_name}</TableCell>
+                <TableCell className="text-muted-foreground">{u.username}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>{t('settings.addMember')}</CardTitle></CardHeader>
+        <CardContent>
+          <form onSubmit={submit}>
+            <FieldGroup>
+              <ErrorAlert error={add.error} />
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field>
+                  <FieldLabel htmlFor="m-name">{t('auth.displayName')}</FieldLabel>
+                  <Input id="m-name" required value={form.display_name}
+                    onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="m-user">{t('auth.username')}</FieldLabel>
+                  <Input id="m-user" required autoCapitalize="none" pattern="[A-Za-z0-9_.\-]+"
+                    value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="m-pass">{t('auth.password')}</FieldLabel>
+                  <Input id="m-pass" type="password" required minLength={8} autoComplete="new-password"
+                    value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                </Field>
+              </div>
+              <div><Button type="submit" disabled={add.isPending}>{t('common.add')}</Button></div>
+            </FieldGroup>
+          </form>
+        </CardContent>
+      </Card>
+    </SettingsPage>
   )
 }

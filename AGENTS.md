@@ -1,0 +1,147 @@
+# AGENTS.md
+
+Guide for AI coding agents (and humans) working in this repository. Read it before changing code.
+
+## What this is
+
+A self-hosted household budget app for one family (two adults sharing one budget). Priorities, in
+order: **pay off debts**, understand spending, then plan savings. UI language is **Russian**,
+currency is **EUR**, users live in Latvia (banks: **Swedbank**, **Revolut**). It runs on the owner's
+PC or a Raspberry Pi (Home Assistant) and is opened from phones on the home network.
+
+## Repository layout (monorepo)
+
+```
+apps/
+  api/                 FastAPI backend (Python 3.13, uv)
+    app/
+      main.py          app factory, routers, serves the built UI
+      models.py        SQLAlchemy 2 models (single source of truth for the schema)
+      schemas.py       Pydantic request/response models
+      routers/         HTTP endpoints, thin: validate, call services, commit
+      services/        business logic: imports, transfer matching, rules
+      importers/       bank statement parsers (pure functions, no DB)
+      seed.py          default categories + category rules, versioned (DEFAULTS_VERSION)
+    migrations/        Alembic migrations (SQLite, batch mode)
+    tests/             pytest; tests/fixtures holds FAKE statements only
+  web/                 React 19 + TypeScript + Vite + Tailwind CSS 4 + shadcn/ui
+    src/
+      components/ui/   shadcn/ui components (generated; see "UI rules")
+      components/      app components built from shadcn (CategorySelect, MoneyInput, ...)
+      pages/           one file per screen; pages/settings/* are the settings sub-pages
+      locales/ru.json  every user-visible string
+      api.ts           typed fetch client + API types
+      queries.ts       shared TanStack Query hooks
+      format.ts        money/date formatting (ru-RU, EUR)
+packages/              shared code when there is some (pnpm workspace)
+docker/Dockerfile      one image: API + built UI on :8000
+```
+
+Root tooling: pnpm workspaces + Turborepo (`turbo.json`) run tasks across apps; a uv workspace
+(`pyproject.toml`, `uv.lock`, root `.venv`) holds the Python apps; ruff config lives in the root
+`pyproject.toml`. Each app has a `package.json` so Turborepo can run Python tasks too.
+
+## Commands
+
+Run from the repo root unless noted. Needs Node 22+ with pnpm (`corepack enable`) and `uv`.
+
+| Task | Command |
+| --- | --- |
+| Install everything | `pnpm install && uv sync` |
+| Run API (:8000) + UI (:5173) | `pnpm dev` |
+| Lint + test + build all | `pnpm check` |
+| API tests only | `pnpm --filter @budget/api test` (or `cd apps/api && uv run pytest`) |
+| API format | `pnpm --filter @budget/api format` |
+| Web build / lint | `pnpm --filter @budget/web build` / `pnpm --filter @budget/web lint` |
+| Apply migrations | `pnpm db:migrate` |
+| New migration | `pnpm --filter @budget/api db:revision "what changed"` |
+| Docker image | `pnpm docker:build` |
+
+VS Code tasks and launch configs in `.vscode/` wrap the same commands.
+Always run `pnpm check` before you consider a change done.
+
+## Backend rules
+
+- **Money is integer cents** (`amount_cents`, `fee_cents`). Negative = money out. Never floats.
+  Account balance = `opening_balance_cents + sum(amount_cents - fee_cents)`.
+- **Everything is scoped to a household.** Every query filters by `household_id` of the current
+  user; look objects up and return 404 if they belong to another household. Use `CurrentUser`
+  and `DbSession` from `app/deps.py`.
+- Routers stay thin; put logic in `services/`. Parsers in `importers/` must not touch the DB.
+- **Schema changes:** edit `models.py`, then autogenerate a migration and read it. New NOT NULL
+  columns need a `server_default` (SQLite batch mode rebuilds tables with existing rows).
+  Migrations run automatically on start, so they must work on a real database with data.
+- **Defaults** (categories, rules) are versioned per household (`Household.defaults_version`,
+  `seed.DEFAULTS_VERSION`). To ship new defaults, add them and bump `DEFAULTS_VERSION`; never
+  re-create defaults a user deleted.
+- Auth is a signed session cookie (Starlette `SessionMiddleware`), passwords hashed with bcrypt.
+
+### Domain model you must keep consistent
+
+- **Transfer**: money moving between the family's own accounts. A `Transfer` row with two legs
+  (e.g. Swedbank card payment `Revolut**…` −400 ↔ Revolut `Apple Pay deposit` +400) or one leg
+  (to an untracked own account: Krājrīks round-ups, Revolut investment account). Transfers are
+  **never** income or spending in reports.
+- **Loan payments**: Swedbank rows `Aizdevuma pamatsumma: <ref>` (principal) and
+  `Uzkrātie procenti: <ref>` (interest) are parsed with `hint` = `loan_principal` /
+  `loan_interest` and `reference`, then linked to the `Debt` whose `reference` matches.
+  Principal is debt repayment (not spending); interest is spending in «Проценты по долгам».
+- **Category rules**: case-insensitive "contains" (or "equals") on counterparty + description.
+  Lowest `priority` wins (user rules 0, built-in 100), then lowest id. A category picked by hand
+  sets `category_locked`; rules never overwrite it.
+- **Import pipeline** (`services/imports.py`): parse → skip duplicates by `(account_id,
+  external_id)` → set opening balance on first import → link debt payments → match transfers
+  → apply rules → compare with the statement's closing balance.
+
+### Statement formats
+
+- **Swedbank CSV**: `;`-separated, UTF-8 BOM (fallback cp1257), decimal comma, `D`/`K` sign
+  column, header language varies so columns are read by position. Row types 10/86 are
+  opening/closing balance, 82 turnover, 20 transactions. The archive code is NOT unique
+  (principal + interest share it), so `external_id` = archive code + row hash.
+- **Revolut CSV**: `,`-separated; only `State=COMPLETED` rows count; `Fee` is separate and
+  balance = previous + Amount − Fee. No row id: `external_id` is a hash of the row.
+- When adding a bank: new module in `importers/` with `looks_like()` + `parse()`, register it
+  in `importers/detect.py`, add a fake fixture and tests that check the balance reconciles.
+
+## Frontend rules
+
+- **UI components come from shadcn/ui** (`apps/web/src/components/ui`, style new-york, base
+  colour neutral, config in `apps/web/components.json`). Do not hand-roll buttons, inputs,
+  dialogs, tables, etc. If a component is missing, add it with the CLI from `apps/web`:
+  `pnpm dlx shadcn@latest add <component>`. Don't edit files in `components/ui` except to fix
+  imports; compose them in `components/` instead. They are excluded from oxlint.
+- No daisyUI or other component kits. Style with Tailwind utilities and the theme tokens in
+  `src/index.css` (`bg-background`, `text-muted-foreground`, ...). App-specific tokens:
+  `text-positive` / `text-negative` for money in/out, `warning` for "needs attention".
+- Long pickers (categories, accounts) use `NativeSelect` so phones get the native picker.
+  Confirmations use `ConfirmDialog` (AlertDialog), never `window.confirm`. Notifications use
+  `toast` from `sonner`.
+- **All user-visible text goes through i18next** (`t('...')`) with keys in `locales/ru.json`.
+  Russian plurals need `_one`, `_few`, `_many`, `_other` keys.
+- Format money with `formatMoney(cents)` and dates with `formatDate` / `formatShortDate`.
+- Server state goes through TanStack Query; invalidate the affected query keys after mutations
+  (`accounts`, `transactions`, `summary`, `categories`, `rules`, `debts`, `imports`).
+- Imports use the `@/` alias for `src/` (shadcn convention) or relative paths within a feature.
+- Every screen must work at phone width (≈390px): the sidebar becomes a sheet behind the
+  header's menu button.
+
+## Privacy and data
+
+- Real bank statements live in `statements/` and the database in `data/` /
+  `apps/api/data/`. Both are git-ignored and must never be committed, logged, or copied into
+  tests or docs. Test fixtures must be made up (fake names, IBANs, amounts).
+- Don't print personal data from statements in commit messages, PRs or issue text.
+
+## Working conventions
+
+- Keep commits focused; describe the user-visible change.
+- Add or update tests with every backend behaviour change (`apps/api/tests`).
+- After UI changes, check the screen at desktop and phone widths.
+- Update this file and `README.md` when you change structure, commands or conventions.
+
+## Roadmap
+
+1. Foundation ✅  2. Statement imports, rules, transfer matching ✅
+3. Debt payoff: snowball vs avalanche plans, payoff dates, using linked loan payments
+4. Monthly category budgets, savings goals, Home Assistant add-on packaging

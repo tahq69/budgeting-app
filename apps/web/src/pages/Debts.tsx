@@ -2,10 +2,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Progress } from '@/components/ui/progress'
+import { Switch } from '@/components/ui/switch'
 import { api, type Debt, type DebtInput, type DebtKind } from '../api'
-import { ErrorAlert, Field } from '../components/Field'
-import { Modal } from '../components/Modal'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { ErrorAlert } from '../components/ErrorAlert'
 import { MoneyInput } from '../components/MoneyInput'
+import { PageHeader } from '../components/PageHeader'
 import { formatDate, formatMoney } from '../format'
 
 const KINDS: DebtKind[] = ['loan', 'mortgage', 'credit_card', 'leasing', 'personal', 'other']
@@ -31,52 +42,58 @@ export function Debts() {
   const [editing, setEditing] = useState<Debt | 'new' | null>(null)
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">{t('debts.title')}</h1>
-        <button className="btn btn-primary btn-sm" onClick={() => setEditing('new')}>
-          <Plus size={16} /> {t('debts.new')}
-        </button>
-      </div>
+    <div className="space-y-6">
+      <PageHeader title={t('debts.title')}>
+        <Button size="sm" onClick={() => setEditing('new')}><Plus /> {t('debts.new')}</Button>
+      </PageHeader>
       <ErrorAlert error={debts.error} />
+      {debts.data?.length === 0 && (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyTitle>{t('debts.title')}</EmptyTitle>
+            <EmptyDescription>{t('dashboard.noDebts')}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {debts.data?.map((d) => {
           const paid = d.original_amount_cents - d.current_balance_cents
           const pct = d.original_amount_cents ? Math.round((paid / d.original_amount_cents) * 100) : 0
           return (
-            <div key={d.id} className={`card bg-base-100 shadow ${d.is_closed ? 'opacity-50' : ''}`}>
-              <div className="card-body gap-1">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h2 className="card-title">{d.name}</h2>
-                    <div className="text-base-content/60 text-sm">
-                      {t(`debts.kinds.${d.kind}`)}{d.lender ? ` · ${d.lender}` : ''}
-                    </div>
-                  </div>
-                  <button className="btn btn-ghost btn-xs" onClick={() => setEditing(d)} aria-label={t('common.edit')}>
-                    <Pencil size={14} />
-                  </button>
-                </div>
-                <div className="text-error text-2xl font-bold">{formatMoney(d.current_balance_cents)}</div>
-                <div className="text-base-content/60 text-xs">
-                  {t('debts.balanceAsOf')}: {formatDate(d.balance_as_of)}
-                </div>
-                <progress className="progress progress-success mt-2 w-full" value={pct} max={100} />
-                <div className="flex justify-between text-sm">
-                  <span>{t('debts.paid')}: {pct}%</span>
-                  <span>{Number(d.annual_rate_pct)}% · {formatMoney(d.minimum_payment_cents)}/мес</span>
-                </div>
-              </div>
-            </div>
+            <Card key={d.id} className={d.is_closed ? 'opacity-60' : ''}>
+              <CardHeader>
+                <CardTitle>{d.name}</CardTitle>
+                <CardDescription>
+                  {t(`debts.kinds.${d.kind}`)}{d.lender ? ` · ${d.lender}` : ''}
+                  {d.is_closed && <Badge variant="outline" className="ml-2">{t('debts.closed')}</Badge>}
+                </CardDescription>
+                <CardAction>
+                  <Button variant="ghost" size="icon-sm" onClick={() => setEditing(d)} aria-label={t('common.edit')}>
+                    <Pencil />
+                  </Button>
+                </CardAction>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="text-negative text-2xl font-semibold tabular-nums">{formatMoney(d.current_balance_cents)}</div>
+                <div className="text-muted-foreground text-xs">{t('debts.balanceAsOf')}: {formatDate(d.balance_as_of)}</div>
+                <Progress value={pct} className="[&>[data-slot=progress-indicator]]:bg-positive" />
+              </CardContent>
+              <CardFooter className="text-muted-foreground justify-between text-sm">
+                <span>{t('debts.paid')}: {pct}%</span>
+                <span>{Number(d.annual_rate_pct)}% · {formatMoney(d.minimum_payment_cents)}{t('debts.perMonth')}</span>
+              </CardFooter>
+            </Card>
           )
         })}
       </div>
-      <Modal open={editing !== null} onClose={() => setEditing(null)}
-        title={editing === 'new' ? t('debts.new') : t('common.edit')}>
-        {editing !== null && (
-          <DebtForm debt={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />
-        )}
-      </Modal>
+      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{editing === 'new' ? t('debts.new') : t('common.edit')}</DialogTitle>
+          </DialogHeader>
+          {editing !== null && <DebtForm debt={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -84,17 +101,15 @@ export function Debts() {
 function DebtForm({ debt, onDone }: { debt: Debt | null; onDone: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const [form, setForm] = useState<DebtInput>(
-    debt ? { ...debt, annual_rate_pct: Number(debt.annual_rate_pct) } : EMPTY,
-  )
+  const [form, setForm] = useState<DebtInput>(debt ? { ...debt, annual_rate_pct: Number(debt.annual_rate_pct) } : EMPTY)
   const [closed, setClosed] = useState(debt?.is_closed ?? false)
   const done = () => {
     void qc.invalidateQueries({ queryKey: ['debts'] })
+    void qc.invalidateQueries({ queryKey: ['transactions'] })
     onDone()
   }
   const save = useMutation({
-    mutationFn: () =>
-      debt ? api.patch(`/debts/${debt.id}`, { ...form, is_closed: closed }) : api.post('/debts', form),
+    mutationFn: () => (debt ? api.patch(`/debts/${debt.id}`, { ...form, is_closed: closed }) : api.post('/debts', form)),
     onSuccess: done,
   })
   const remove = useMutation({ mutationFn: () => api.delete(`/debts/${debt!.id}`), onSuccess: done })
@@ -104,68 +119,78 @@ function DebtForm({ debt, onDone }: { debt: Debt | null; onDone: () => void }) {
   }
   return (
     <form onSubmit={submit}>
-      <ErrorAlert error={save.error ?? remove.error} />
-      <div className="grid gap-x-3 sm:grid-cols-2">
-        <Field label={t('debts.name')}>
-          <input className="input w-full" required value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        </Field>
-        <Field label={t('debts.kind')}>
-          <select className="select w-full" value={form.kind}
-            onChange={(e) => setForm({ ...form, kind: e.target.value as DebtKind })}>
-            {KINDS.map((k) => <option key={k} value={k}>{t(`debts.kinds.${k}`)}</option>)}
-          </select>
-        </Field>
-        <Field label={t('debts.lender')}>
-          <input className="input w-full" value={form.lender ?? ''}
-            onChange={(e) => setForm({ ...form, lender: e.target.value || null })} />
-        </Field>
-        <Field label={t('debts.reference')} hint={t('debts.referenceHint')}>
-          <input className="input w-full" value={form.reference ?? ''}
-            onChange={(e) => setForm({ ...form, reference: e.target.value || null })} />
-        </Field>
-        <Field label={t('debts.originalAmount')}>
-          <MoneyInput required value={form.original_amount_cents}
-            onChange={(c) => setForm({ ...form, original_amount_cents: c ?? 0 })} />
-        </Field>
-        <Field label={t('debts.currentBalance')}>
-          <MoneyInput required value={form.current_balance_cents}
-            onChange={(c) => setForm({ ...form, current_balance_cents: c ?? 0 })} />
-        </Field>
-        <Field label={t('debts.balanceAsOf')}>
-          <input type="date" className="input w-full" required value={form.balance_as_of}
-            onChange={(e) => setForm({ ...form, balance_as_of: e.target.value })} />
-        </Field>
-        <Field label={t('debts.rate')}>
-          <input type="number" step="0.001" min="0" max="100" className="input w-full"
-            value={form.annual_rate_pct}
-            onChange={(e) => setForm({ ...form, annual_rate_pct: Number(e.target.value) })} />
-        </Field>
-        <Field label={t('debts.minimumPayment')}>
-          <MoneyInput value={form.minimum_payment_cents}
-            onChange={(c) => setForm({ ...form, minimum_payment_cents: c ?? 0 })} />
-        </Field>
-        <Field label={t('debts.paymentDay')}>
-          <input type="number" min="1" max="31" className="input w-full" value={form.payment_day ?? ''}
-            onChange={(e) => setForm({ ...form, payment_day: e.target.value ? Number(e.target.value) : null })} />
-        </Field>
-      </div>
-      {debt && (
-        <label className="label mt-3">
-          <input type="checkbox" className="toggle toggle-sm" checked={closed}
-            onChange={(e) => setClosed(e.target.checked)} />
-          {t('debts.closed')}
-        </label>
-      )}
-      <div className="modal-action">
+      <FieldGroup>
+        <ErrorAlert error={save.error ?? remove.error} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="d-name">{t('debts.name')}</FieldLabel>
+            <Input id="d-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="d-kind">{t('debts.kind')}</FieldLabel>
+            <NativeSelect id="d-kind" className="w-full" value={form.kind}
+              onChange={(e) => setForm({ ...form, kind: e.target.value as DebtKind })}>
+              {KINDS.map((k) => <NativeSelectOption key={k} value={k}>{t(`debts.kinds.${k}`)}</NativeSelectOption>)}
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="d-lender">{t('debts.lender')}</FieldLabel>
+            <Input id="d-lender" value={form.lender ?? ''} onChange={(e) => setForm({ ...form, lender: e.target.value || null })} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="d-ref">{t('debts.reference')}</FieldLabel>
+            <Input id="d-ref" value={form.reference ?? ''} onChange={(e) => setForm({ ...form, reference: e.target.value || null })} />
+            <FieldDescription>{t('debts.referenceHint')}</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="d-orig">{t('debts.originalAmount')}</FieldLabel>
+            <MoneyInput id="d-orig" required value={form.original_amount_cents}
+              onChange={(c) => setForm({ ...form, original_amount_cents: c ?? 0 })} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="d-cur">{t('debts.currentBalance')}</FieldLabel>
+            <MoneyInput id="d-cur" required value={form.current_balance_cents}
+              onChange={(c) => setForm({ ...form, current_balance_cents: c ?? 0 })} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="d-asof">{t('debts.balanceAsOf')}</FieldLabel>
+            <Input id="d-asof" type="date" required value={form.balance_as_of}
+              onChange={(e) => setForm({ ...form, balance_as_of: e.target.value })} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="d-rate">{t('debts.rate')}</FieldLabel>
+            <Input id="d-rate" type="number" step="0.001" min="0" max="100" value={form.annual_rate_pct}
+              onChange={(e) => setForm({ ...form, annual_rate_pct: Number(e.target.value) })} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="d-min">{t('debts.minimumPayment')}</FieldLabel>
+            <MoneyInput id="d-min" value={form.minimum_payment_cents}
+              onChange={(c) => setForm({ ...form, minimum_payment_cents: c ?? 0 })} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="d-day">{t('debts.paymentDay')}</FieldLabel>
+            <Input id="d-day" type="number" min="1" max="31" value={form.payment_day ?? ''}
+              onChange={(e) => setForm({ ...form, payment_day: e.target.value ? Number(e.target.value) : null })} />
+          </Field>
+        </div>
         {debt && (
-          <button type="button" className="btn btn-ghost text-error mr-auto" onClick={() => remove.mutate()}>
-            {t('common.delete')}
-          </button>
+          <Field orientation="horizontal">
+            <Switch id="d-closed" checked={closed} onCheckedChange={setClosed} />
+            <FieldLabel htmlFor="d-closed">{t('debts.closed')}</FieldLabel>
+          </Field>
         )}
-        <button type="button" className="btn" onClick={onDone}>{t('common.cancel')}</button>
-        <button className="btn btn-primary" disabled={save.isPending}>{t('common.save')}</button>
-      </div>
+      </FieldGroup>
+      <DialogFooter className="mt-6">
+        {debt && (
+          <ConfirmDialog
+            trigger={<Button type="button" variant="ghost" className="text-destructive sm:mr-auto">{t('common.delete')}</Button>}
+            title={t('debts.deleteTitle', { name: debt.name })}
+            description={t('debts.deleteHint')}
+            onConfirm={() => remove.mutate()} />
+        )}
+        <Button type="button" variant="outline" onClick={onDone}>{t('common.cancel')}</Button>
+        <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
+      </DialogFooter>
     </form>
   )
 }

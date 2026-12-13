@@ -1,8 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
 import { api, type Me } from '../api'
-import { ErrorAlert, Field } from '../components/Field'
+import { ErrorAlert } from '../components/ErrorAlert'
 
 export function Login() {
   const { t } = useTranslation()
@@ -19,35 +24,44 @@ export function Login() {
   }
   return (
     <AuthCard title={t('auth.login')}>
-      <form onSubmit={submit} className="space-y-2">
-        {login.isError && <ErrorAlert error={t('auth.invalid')} />}
-        <Field label={t('auth.username')}>
-          <input className="input w-full" autoComplete="username" autoCapitalize="none" required
-            value={username} onChange={(e) => setUsername(e.target.value)} />
-        </Field>
-        <Field label={t('auth.password')}>
-          <input className="input w-full" type="password" autoComplete="current-password" required
-            value={password} onChange={(e) => setPassword(e.target.value)} />
-        </Field>
-        <button className="btn btn-primary mt-4 w-full" disabled={login.isPending}>
-          {t('auth.signIn')}
-        </button>
+      <form onSubmit={submit}>
+        <FieldGroup>
+          {login.isError && <ErrorAlert error={t('auth.invalid')} />}
+          <Field>
+            <FieldLabel htmlFor="username">{t('auth.username')}</FieldLabel>
+            <Input id="username" autoComplete="username" autoCapitalize="none" required
+              value={username} onChange={(e) => setUsername(e.target.value)} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="password">{t('auth.password')}</FieldLabel>
+            <Input id="password" type="password" autoComplete="current-password" required
+              value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <Button type="submit" className="w-full" disabled={login.isPending}>
+            {login.isPending && <Spinner />} {t('auth.signIn')}
+          </Button>
+        </FieldGroup>
       </form>
     </AuthCard>
   )
 }
 
-export function AuthCard({ title, children }: { title: string; children: React.ReactNode }) {
+export function AuthCard({ title, description, children }: {
+  title: string
+  description?: string
+  children: ReactNode
+}) {
   const { t } = useTranslation()
   return (
-    <div className="bg-base-200 flex min-h-dvh items-center justify-center p-4">
-      <div className="card bg-base-100 w-full max-w-sm shadow">
-        <div className="card-body">
-          <div className="text-base-content/60 text-sm">{t('app.title')}</div>
-          <h1 className="card-title text-2xl">{title}</h1>
-          {children}
-        </div>
-      </div>
+    <div className="bg-muted flex min-h-dvh items-center justify-center p-4">
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <CardDescription>{t('app.title')}</CardDescription>
+          <CardTitle className="text-2xl">{title}</CardTitle>
+          {description && <CardDescription>{description}</CardDescription>}
+        </CardHeader>
+        <CardContent>{children}</CardContent>
+      </Card>
     </div>
   )
 }

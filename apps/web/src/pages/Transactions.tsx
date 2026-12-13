@@ -1,21 +1,35 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeftRight, Landmark, MoreVertical, Search } from 'lucide-react'
+import { ArrowLeftRight, Landmark, MoreHorizontal, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
+import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import { Label } from '@/components/ui/label'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { cn } from '@/lib/utils'
 import { api, type Transaction, type TransactionPage } from '../api'
 import { CategorySelect } from '../components/CategorySelect'
-import { ErrorAlert } from '../components/Field'
+import { ErrorAlert } from '../components/ErrorAlert'
+import { PageHeader } from '../components/PageHeader'
 import { formatMoney, formatShortDate } from '../format'
 import { currentMonth, useAccounts, useCategories } from '../queries'
 
 const PAGE = 100
 type Kind = 'all' | 'spending' | 'income' | 'transfers' | 'debt'
-
-interface Undoable {
-  tx: Transaction
-  label: string
-}
+const KINDS: Kind[] = ['all', 'spending', 'income', 'transfers', 'debt']
 
 export function Transactions() {
   const { t } = useTranslation()
@@ -24,7 +38,6 @@ export function Transactions() {
   const accounts = useAccounts()
   const categories = useCategories()
   const [limit, setLimit] = useState(PAGE)
-  const [suggest, setSuggest] = useState<Undoable | null>(null)
 
   const month = params.get('month') ?? (params.has('uncategorized') ? '' : currentMonth())
   const filters = {
@@ -60,16 +73,26 @@ export function Transactions() {
   const update = useMutation({
     mutationFn: ({ id, body }: { id: number; body: Record<string, unknown> }) =>
       api.patch<{ transaction: Transaction; similar_updated: number }>(`/transactions/${id}`, body),
-    onSuccess: () => {
+    onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ['transactions'] })
       void qc.invalidateQueries({ queryKey: ['summary'] })
+      if (res.similar_updated > 0) toast.success(t('tx.similarUpdated', { count: res.similar_updated }))
     },
+    onError: (e) => toast.error(e.message),
   })
 
   const setCategory = (tx: Transaction, category_id: number | null) => {
     update.mutate({ id: tx.id, body: { category_id } })
     const label = tx.counterparty || tx.description
-    if (category_id && label) setSuggest({ tx: { ...tx, category_id }, label })
+    if (category_id && label) {
+      toast(t('tx.ruleSuggest', { name: label }), {
+        duration: 8000,
+        action: {
+          label: t('tx.ruleYes'),
+          onClick: () => update.mutate({ id: tx.id, body: { category_id, create_rule: true } }),
+        },
+      })
+    }
   }
 
   const accountName = (id: number) => accounts.data?.find((a) => a.id === id)?.name ?? ''
@@ -77,117 +100,109 @@ export function Transactions() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">{t('nav.transactions')}</h1>
+      <PageHeader title={t('nav.transactions')} />
 
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
-        <input type="month" className="input input-sm w-full sm:w-40" value={filters.month}
-          onChange={(e) => set('month', e.target.value)} aria-label={t('tx.month')} />
-        <select className="select select-sm w-full sm:w-40" value={filters.account_id}
-          onChange={(e) => set('account', e.target.value)}>
-          <option value="">{t('tx.allAccounts')}</option>
-          {accounts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
-        <CategorySelect className="select select-sm w-full sm:w-48" categories={categories.data ?? []}
+      <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:items-center">
+        <Input type="month" className="lg:w-40" value={filters.month} aria-label={t('tx.month')}
+          onChange={(e) => set('month', e.target.value)} />
+        <NativeSelect className="w-full lg:w-40" value={filters.account_id} onChange={(e) => set('account', e.target.value)}>
+          <NativeSelectOption value="">{t('tx.allAccounts')}</NativeSelectOption>
+          {accounts.data?.map((a) => <NativeSelectOption key={a.id} value={a.id}>{a.name}</NativeSelectOption>)}
+        </NativeSelect>
+        <CategorySelect className="lg:w-48" categories={categories.data ?? []}
           value={filters.category_id ? Number(filters.category_id) : null}
           onChange={(id) => set('category', id ? String(id) : null)} emptyLabel={t('tx.allCategories')} />
-        <select className="select select-sm w-full sm:w-40" value={filters.kind} onChange={(e) => set('kind', e.target.value)}>
-          {(['all', 'spending', 'income', 'transfers', 'debt'] as Kind[]).map((k) => (
-            <option key={k} value={k}>{t(`tx.filter.${k}`)}</option>
-          ))}
-        </select>
-        <label className="input input-sm w-full sm:w-48">
-          <Search size={14} className="opacity-50" />
-          <input type="search" placeholder={t('tx.search')} defaultValue={filters.q}
+        <NativeSelect className="w-full lg:w-44" value={filters.kind} onChange={(e) => set('kind', e.target.value)}>
+          {KINDS.map((k) => <NativeSelectOption key={k} value={k}>{t(`tx.filter.${k}`)}</NativeSelectOption>)}
+        </NativeSelect>
+        <InputGroup className="lg:w-56">
+          <InputGroupAddon><Search /></InputGroupAddon>
+          <InputGroupInput type="search" placeholder={t('tx.search')} defaultValue={filters.q}
             onKeyDown={(e) => e.key === 'Enter' && set('q', (e.target as HTMLInputElement).value)}
             onBlur={(e) => e.target.value !== filters.q && set('q', e.target.value)} />
-        </label>
-        <label className="label text-sm">
-          <input type="checkbox" className="checkbox checkbox-sm" checked={filters.uncategorized}
-            onChange={(e) => set('uncategorized', e.target.checked ? '1' : null)} />
-          {t('tx.onlyUncategorized')}
-        </label>
+        </InputGroup>
+        <div className="flex items-center gap-2">
+          <Checkbox id="uncat" checked={filters.uncategorized}
+            onCheckedChange={(v) => set('uncategorized', v === true ? '1' : null)} />
+          <Label htmlFor="uncat">{t('tx.onlyUncategorized')}</Label>
+        </div>
       </div>
 
-      <ErrorAlert error={page.error ?? update.error} />
+      <ErrorAlert error={page.error} />
 
       {data && (
-        <div className="text-base-content/70 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        <div className="text-muted-foreground flex flex-wrap gap-x-6 gap-y-1 text-sm">
           <span>{t('tx.count', { count: data.total })}</span>
-          <span className="text-success">+{formatMoney(data.sum_in_cents)}</span>
-          <span className="text-error">{formatMoney(data.sum_out_cents)}</span>
+          <span className="text-positive tabular-nums">+{formatMoney(data.sum_in_cents)}</span>
+          <span className="text-negative tabular-nums">{formatMoney(data.sum_out_cents)}</span>
         </div>
       )}
 
-      <ul className="bg-base-100 rounded-box divide-base-200 divide-y shadow">
+      <Card className="gap-0 divide-y py-0">
         {data?.items.map((tx) => (
-          <li key={tx.id} className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-x-3 gap-y-1 px-3 py-2 sm:grid-cols-[4rem_1fr_14rem_7rem_auto]">
-            <div className="text-base-content/60 text-xs">{formatShortDate(tx.booked_on)}</div>
+          <div key={tx.id}
+            className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2.5 sm:grid-cols-[4rem_1fr_15rem_7rem]">
+            <div className="text-muted-foreground text-xs">{formatShortDate(tx.booked_on)}</div>
             <div className="min-w-0">
-              <div className="truncate font-medium">{tx.counterparty || tx.description}</div>
-              <div className="text-base-content/60 flex items-center gap-2 text-xs">
-                <span className="badge badge-ghost badge-xs shrink-0">{accountName(tx.account_id)}</span>
+              <div className="truncate text-sm font-medium">{tx.counterparty || tx.description}</div>
+              <div className="text-muted-foreground flex items-center gap-2 text-xs">
+                <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-[10px]">{accountName(tx.account_id)}</Badge>
                 {tx.counterparty && tx.description.replace(/^[^:]+: /, '') !== tx.counterparty && (
                   <span className="truncate">{tx.description}</span>
                 )}
               </div>
             </div>
-            <div className={`text-right font-medium sm:order-last sm:col-start-4 ${tx.amount_cents > 0 ? 'text-success' : ''}`}>
+            <div className={cn('text-right text-sm font-medium tabular-nums sm:col-start-4', tx.amount_cents > 0 && 'text-positive')}>
               {formatMoney(tx.amount_cents)}
-              {tx.fee_cents > 0 && <div className="text-base-content/50 text-xs">{t('tx.fee')} {formatMoney(tx.fee_cents)}</div>}
+              {tx.fee_cents > 0 && <div className="text-muted-foreground text-xs">{t('tx.fee')} {formatMoney(tx.fee_cents)}</div>}
             </div>
             <div className="col-span-2 col-start-2 flex items-center gap-1 sm:col-span-1 sm:col-start-3 sm:row-start-1">
               <div className="min-w-0 flex-1">
-              {tx.transfer_id ? (
-                <span className="badge badge-info badge-soft gap-1 whitespace-nowrap"><ArrowLeftRight size={12} />{t('tx.transfer')}</span>
-              ) : tx.hint === 'loan_principal' ? (
-                <span className="badge badge-warning badge-soft gap-1 whitespace-nowrap"><Landmark size={12} />
-                  {tx.debt_id ? t('tx.debtPayment') : t('tx.loanUnlinked')}</span>
-              ) : (
-                <CategorySelect
-                  className={`select select-xs w-full ${tx.category_id ? '' : 'select-warning'}`}
-                  categories={categories.data ?? []}
-                  kind={tx.amount_cents < 0 ? 'expense' : 'income'}
-                  value={tx.category_id}
-                  onChange={(id) => setCategory(tx, id)}
-                />
-              )}
-              </div>
-            <div className="dropdown dropdown-end">
-              <button tabIndex={0} className="btn btn-ghost btn-xs" aria-label="menu"><MoreVertical size={14} /></button>
-              <ul tabIndex={0} className="dropdown-content menu bg-base-100 rounded-box z-10 w-72 p-2 shadow">
                 {tx.transfer_id ? (
-                  <li><button onClick={() => update.mutate({ id: tx.id, body: { is_transfer: false } })}>{t('tx.notTransfer')}</button></li>
+                  <Badge variant="outline" className="text-sky-700 dark:text-sky-300"><ArrowLeftRight />{t('tx.transfer')}</Badge>
+                ) : tx.hint === 'loan_principal' ? (
+                  <Badge variant="outline" className="text-amber-700 dark:text-amber-300">
+                    <Landmark />{tx.debt_id ? t('tx.debtPayment') : t('tx.loanUnlinked')}
+                  </Badge>
                 ) : (
-                  <>
-                    <li><button onClick={() => update.mutate({ id: tx.id, body: { is_transfer: true } })}>{t('tx.markTransfer')}</button></li>
-                    <li><button onClick={() => update.mutate({ id: tx.id, body: { is_transfer: true, create_rule: true } })}>{t('tx.markTransferAlways')}</button></li>
-                  </>
+                  <CategorySelect size="sm" highlightEmpty categories={categories.data ?? []}
+                    kind={tx.amount_cents < 0 ? 'expense' : 'income'} value={tx.category_id}
+                    onChange={(id) => setCategory(tx, id)} />
                 )}
-              </ul>
-            </div>
-            </div>
-          </li>
-        ))}
-        {data && data.items.length === 0 && <li className="text-base-content/60 p-6 text-center">{t('tx.empty')}</li>}
-      </ul>
-
-      {data && data.items.length < data.total && (
-        <button className="btn btn-sm" onClick={() => setLimit(limit + PAGE)}>{t('tx.more')}</button>
-      )}
-
-      {suggest && (
-        <div className="toast toast-end z-20">
-          <div className="alert bg-base-100 shadow-lg">
-            <span className="max-w-64 text-sm">{t('tx.ruleSuggest', { name: suggest.label })}</span>
-            <div className="flex gap-1">
-              <button className="btn btn-primary btn-xs" onClick={() => {
-                update.mutate({ id: suggest.tx.id, body: { category_id: suggest.tx.category_id, create_rule: true } })
-                setSuggest(null)
-              }}>{t('tx.ruleYes')}</button>
-              <button className="btn btn-ghost btn-xs" onClick={() => setSuggest(null)}>{t('common.cancel')}</button>
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon-sm" aria-label={t('tx.actions')}><MoreHorizontal /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {tx.transfer_id ? (
+                    <DropdownMenuItem onSelect={() => update.mutate({ id: tx.id, body: { is_transfer: false } })}>
+                      {t('tx.notTransfer')}
+                    </DropdownMenuItem>
+                  ) : (
+                    <>
+                      <DropdownMenuItem onSelect={() => update.mutate({ id: tx.id, body: { is_transfer: true } })}>
+                        {t('tx.markTransfer')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => update.mutate({ id: tx.id, body: { is_transfer: true, create_rule: true } })}>
+                        {t('tx.markTransferAlways')}
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
-        </div>
+        ))}
+        {data && data.items.length === 0 && (
+          <Empty>
+            <EmptyHeader><EmptyDescription>{t('tx.empty')}</EmptyDescription></EmptyHeader>
+          </Empty>
+        )}
+      </Card>
+
+      {data && data.items.length < data.total && (
+        <Button variant="outline" size="sm" onClick={() => setLimit(limit + PAGE)}>{t('tx.more')}</Button>
       )}
     </div>
   )

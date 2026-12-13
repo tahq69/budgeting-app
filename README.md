@@ -1,5 +1,7 @@
 # Бюджет — household budget
 
+> Working on the code (or pointing an AI agent at it)? Start with [AGENTS.md](AGENTS.md).
+
 A small self-hosted app for one household: track accounts, pay down debts, and plan savings.
 Russian UI, EUR, two or more family members sharing one budget.
 
@@ -8,7 +10,7 @@ Russian UI, EUR, two or more family members sharing one budget.
 ```
 apps/
   api/        FastAPI + SQLAlchemy 2 + Alembic + SQLite (Python, managed by uv)
-  web/        React 19 + TypeScript + Vite + Tailwind CSS 4 + daisyUI 5
+  web/        React 19 + TypeScript + Vite + Tailwind CSS 4 + shadcn/ui
 packages/     shared code, when there is some (pnpm workspace)
 docker/       Dockerfile: one image serving the API and the built UI on :8000
 ```
