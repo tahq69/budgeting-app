@@ -141,21 +141,30 @@ def test_imported_savings_statement_completes_rule_transfer(authed):
     assert _balance(authed, pot["id"]) == 10066  # opening 100.00 + mirror 0.66
     batch = _upload_text(authed, "savings.csv", SAVINGS_CSV, pot["id"]).json()
     items = authed.get(f"/api/transactions?account_id={pot['id']}").json()["items"]
-    # the real row replaced the mirror: one row, part of the transfer, balance not doubled
-    assert [(t["amount_cents"], t["hint"]) for t in items] == [(66, None)]
-    assert items[0]["transfer_id"] is not None
-    assert _balance(authed, pot["id"]) == 10066
+    # the real row replaced the mirror: part of the transfer, balance not doubled
+    roundup = next(t for t in items if t["amount_cents"] == 66)
+    assert roundup["hint"] is None and roundup["transfer_id"] is not None
+    assert not any(t["hint"] == "mirror" for t in items)
+    assert _balance(authed, pot["id"]) == 10074
     # undoing the savings import brings the mirror back
     authed.delete(f"/api/imports/{batch['batch_id']}")
     items = authed.get(f"/api/transactions?account_id={pot['id']}").json()["items"]
     assert [(t["amount_cents"], t["hint"]) for t in items] == [(66, "mirror")]
+    assert _balance(authed, pot["id"]) == 10066
 
 
 def test_rule_transfer_without_target_gets_its_savings_side(authed):
     sw, _ = _accounts(authed)
     pot, _ = _savings(authed, sw["id"])  # built-in rule marks the round-up as one-sided
     _upload_text(authed, "savings.csv", SAVINGS_CSV, pot["id"])
-    row = authed.get(f"/api/transactions?account_id={pot['id']}").json()["items"][0]
-    assert row["transfer_id"] is not None and row["category_id"] is None
+    items = authed.get(f"/api/transactions?account_id={pot['id']}").json()["items"]
+    roundup = next(t for t in items if t["amount_cents"] == 66)
+    # both statements' round-up rows were marked by the built-in rule; now they are one transfer
+    sides = authed.get("/api/transactions?kind=transfers&q=krājrīkā").json()["items"]
+    assert {t["transfer_id"] for t in sides} == {roundup["transfer_id"]}
+    assert len(sides) == 2
+    cats = {c["id"]: c["name_ru"] for c in authed.get("/api/categories").json()}
+    by_amount = {t["amount_cents"]: cats.get(t["category_id"]) for t in items}
+    assert by_amount[10] == "Проценты по вкладам" and by_amount[-2] == "Налоги и пошлины"
     month = authed.get("/api/reports/month?month=2026-03").json()
-    assert month["income_cents"] == 250000  # the 0.66 is not income
+    assert month["income_cents"] == 250000 + 10  # the 0.66 is not income, the interest is

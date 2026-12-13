@@ -79,6 +79,7 @@ def savings(user: CurrentUser, db: DbSession, year: int | None = None) -> list[S
         .order_by(Account.id)
     ):
         in_account = Transaction.account_id == account.id
+        moved = Transaction.transfer_id.is_not(None)  # interest and tax are not payments in/out
         in_year = [
             in_account,
             Transaction.booked_on >= date(year, 1, 1),
@@ -94,8 +95,8 @@ def savings(user: CurrentUser, db: DbSession, year: int | None = None) -> list[S
                 name=account.name,
                 type=account.type,
                 balance_cents=account.opening_balance_cents + total(in_account),
-                deposited_cents=total(*in_year, net > 0),
-                withdrawn_cents=-total(*in_year, net < 0),
+                deposited_cents=total(*in_year, moved, net > 0),
+                withdrawn_cents=-total(*in_year, moved, net < 0),
             )
         )
     return pots
@@ -121,7 +122,7 @@ def savings_year(user: CurrentUser, db: DbSession, year: int | None = None) -> S
     )
     flows = db.execute(
         select(month_col, Transaction.account_id, net > 0, func.sum(net))
-        .where(*in_year, Transaction.account_id.in_(pot_ids))
+        .where(*in_year, Transaction.account_id.in_(pot_ids), Transaction.transfer_id.is_not(None))
         .group_by(month_col, Transaction.account_id, net > 0)
     ).all()
     months = {

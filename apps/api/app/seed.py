@@ -65,6 +65,7 @@ DEFAULT_CATEGORIES: dict[CategoryKind, list[tuple[str, str, str, list[tuple[str,
         ("Зарплата", "Salary", "briefcase", []),
         ("Пособия", "Benefits", "hand", []),
         ("Возвраты", "Refunds", "rotate", []),
+        ("Проценты по вкладам", "Savings interest", "percent", []),
         ("Прочие доходы", "Other income", "dots", []),
     ],
 }
@@ -195,7 +196,19 @@ DEFAULT_CATEGORY_RULES: list[tuple[str, list[str]]] = [
     ),
     ("Одежда", ["h&m", "zara", "lindex", "reserved", "sportland", "decathlon", "pepco"]),
     ("Подарки", ["flowers", "flowerful", "florely", "ziedi", "puķ"]),
-    ("Налоги и пошлины", ["valsts kase", "valsts budzets", "valsts budžets", "(vid)", "csdd"]),
+    (
+        "Налоги и пошлины",
+        [
+            "valsts kase",
+            "valsts budzets",
+            "valsts budžets",
+            "(vid)",
+            "csdd",
+            "nodoklis no noguldījuma",
+            "nodoklis no noguldijuma",
+        ],
+    ),
+    ("Проценты по вкладам", ["depozīta procentu", "depozita procentu"]),
     ("Зарплата", ["darba alga", "alga par", "salary"]),
     ("Пособия", ["vsaa", "pabalsts"]),
 ]
@@ -207,6 +220,9 @@ DEFAULT_EXACT_RULES: list[tuple[str, list[str]]] = [
 
 # Money moved to own accounts that are usually not tracked: not spending.
 DEFAULT_TRANSFER_RULES = [
+    "starp saviem kontiem",
+    "krājrīk",
+    "krajrik",
     "iemaksa krājrīkā",
     "iemaksa krajrika",
     "to investment account",
@@ -219,14 +235,17 @@ DEFAULT_TRANSFER_RULES = [
 ]
 
 
-def seed_categories(db: Session, household: Household) -> None:
-    """Add any default category that the household does not have yet (safe to run again)."""
+def seed_categories(db: Session, household: Household, only: set[str] | None = None) -> None:
+    """Add any default category that the household does not have yet (safe to run again).
+    With `only`, just those top-level categories (by Russian name)."""
     existing = {
         (c.kind, c.parent_id, c.name_ru): c
         for c in db.scalars(select(Category).where(Category.household_id == household.id))
     }
     for kind, items in DEFAULT_CATEGORIES.items():
         for name_ru, name_en, icon, children in items:
+            if only is not None and name_ru not in only:
+                continue
             parent = existing.get((kind, None, name_ru))
             if parent is None:
                 parent = Category(
@@ -252,13 +271,36 @@ def seed_categories(db: Session, household: Household) -> None:
     db.flush()
 
 
-def seed_rules(db: Session, household: Household) -> None:
-    """Create the built-in rules once per household. Users can delete or override them."""
-    if db.scalar(
-        select(CategoryRule.id).where(
-            CategoryRule.household_id == household.id, CategoryRule.is_default.is_(True)
+INCOME_RULE_CATEGORIES = ("Зарплата", "Пособия", "Проценты по вкладам")
+
+# Built-in categories (Russian names) added in a DEFAULTS_VERSION, given once to older households.
+CATEGORIES_ADDED_IN: dict[int, set[str]] = {3: {"Проценты по вкладам"}}
+
+# Built-in rule patterns added in a DEFAULTS_VERSION, so households created earlier get them once.
+RULES_ADDED_IN: dict[int, set[str]] = {
+    3: {
+        "starp saviem kontiem",
+        "krājrīk",
+        "krajrik",
+        "nodoklis no noguldījuma",
+        "nodoklis no noguldijuma",
+        "depozīta procentu",
+        "depozita procentu",
+    },
+}
+
+
+def seed_rules(db: Session, household: Household, only: set[str] | None = None) -> None:
+    """Create the built-in rules once per household (or, with `only`, just those patterns if
+    missing: for rules added in a later DEFAULTS_VERSION). Users can delete or override them."""
+    existing = set(
+        db.scalars(
+            select(CategoryRule.pattern).where(
+                CategoryRule.household_id == household.id, CategoryRule.is_default.is_(True)
+            )
         )
-    ):
+    )
+    if existing and only is None:
         return
     by_name = {
         c.name_ru: c.id
@@ -266,6 +308,9 @@ def seed_rules(db: Session, household: Household) -> None:
     }
 
     def add(pattern: str, **kw) -> None:
+        if pattern in existing or (only is not None and pattern not in only):
+            return
+        existing.add(pattern)
         db.add(
             CategoryRule(
                 household_id=household.id, pattern=pattern, priority=100, is_default=True, **kw
@@ -275,17 +320,21 @@ def seed_rules(db: Session, household: Household) -> None:
     for pattern in DEFAULT_TRANSFER_RULES:
         add(pattern, action=RuleAction.transfer)
     for name, patterns in DEFAULT_EXACT_RULES:
+        if name not in by_name:  # the household deleted that category
+            continue
         for p in patterns:
             add(p, match_type=RuleMatch.equals, category_id=by_name[name])
     for name, patterns in DEFAULT_CATEGORY_RULES:
-        direction = RuleDirection.income if name in ("Зарплата", "Пособия") else RuleDirection.out
+        if name not in by_name:
+            continue
+        direction = RuleDirection.income if name in INCOME_RULE_CATEGORIES else RuleDirection.out
         for p in patterns:
             add(p, category_id=by_name[name], direction=direction)
     db.flush()
 
 
 # Bump when DEFAULT_CATEGORIES or the default rules gain something existing households should get.
-DEFAULTS_VERSION = 2
+DEFAULTS_VERSION = 3
 
 
 def ensure_defaults(db: Session, household: Household) -> None:
@@ -295,8 +344,16 @@ def ensure_defaults(db: Session, household: Household) -> None:
     """
     if household.defaults_version >= DEFAULTS_VERSION:
         return
-    seed_categories(db, household)
-    seed_rules(db, household)
+    since = household.defaults_version
+    if since < 2:  # new household (or one from before versioned additions): everything
+        seed_categories(db, household)
+        seed_rules(db, household)
+    new_categories = set().union(*(c for v, c in CATEGORIES_ADDED_IN.items() if v > since))
+    new_rules = set().union(*(r for v, r in RULES_ADDED_IN.items() if v > since))
+    if since >= 2 and new_categories:
+        seed_categories(db, household, only=new_categories)
+    if new_rules:
+        seed_rules(db, household, only=new_rules)
     household.defaults_version = DEFAULTS_VERSION
     db.flush()
 

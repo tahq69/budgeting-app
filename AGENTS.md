@@ -94,7 +94,13 @@ Always run `pnpm check` before you consider a change done.
   and pot payments per month for the Savings page (share of income = paid in / income). When that account's own statement is imported later,
   `matching.complete_one_sided_transfers` makes the real row the second leg and deletes the
   mirror (and undoing that import brings the mirror back), so nothing is counted twice. The
-  same step completes one-sided rule/manual transfers when the other account's row arrives.
+  same step completes one-sided rule/manual transfers when the other account's row arrives,
+  merging two one-sided transfers when both statements' rows were marked by a rule (Krājrīks
+  round-ups); identical text breaks ties between equal amounts on one day. It runs after every
+  import and in "Apply rules" (which also re-runs `match_transfers`).
+- **Defaults are versioned**: bump `DEFAULTS_VERSION` and list new built-in categories / rule
+  patterns in `CATEGORIES_ADDED_IN` / `RULES_ADDED_IN`, so older households get exactly those once
+  (a default the user deleted is never re-added).
 - **Loan payments**: Swedbank rows `Aizdevuma pamatsumma: <ref>` (principal) and
   `Uzkrātie procenti: <ref>` (interest) are parsed with `hint` = `loan_principal` /
   `loan_interest` and `reference`, then linked to the `Debt` whose `reference` matches.

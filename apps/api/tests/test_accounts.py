@@ -132,3 +132,24 @@ def test_deleted_default_category_stays_deleted(authed):
     authed.delete(f"/api/categories/{cats['Подарки']['id']}")
     names = {c["name_ru"] for c in authed.get("/api/categories").json()}
     assert "Подарки" not in names
+
+
+def test_older_household_gets_new_defaults_once(authed):
+    from sqlalchemy import delete, update
+
+    from app.db import SessionLocal
+    from app.models import Category, CategoryRule, Household
+
+    cats = {c["name_ru"]: c for c in authed.get("/api/categories").json()}
+    authed.delete(f"/api/categories/{cats['Подарки']['id']}")
+    # pretend the household was set up with version 2 defaults
+    with SessionLocal() as db:
+        db.execute(delete(CategoryRule).where(CategoryRule.pattern == "starp saviem kontiem"))
+        db.execute(delete(Category).where(Category.name_ru == "Проценты по вкладам"))
+        db.execute(update(Household).values(defaults_version=2))
+        db.commit()
+    names = {c["name_ru"] for c in authed.get("/api/categories").json()}
+    assert "Проценты по вкладам" in names
+    assert "Подарки" not in names  # deleted earlier, stays deleted
+    patterns = {r["pattern"] for r in authed.get("/api/rules").json()}
+    assert "starp saviem kontiem" in patterns

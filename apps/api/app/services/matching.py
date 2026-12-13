@@ -10,6 +10,9 @@ from app.services.mirror import MIRROR
 
 MAX_DAYS_APART = 4
 TRANSFER_WORDS = (
+    "starp saviem kontiem",  # Swedbank: payment between own accounts
+    "krājrīk",  # Swedbank Krājrīks savings: top-ups, round-ups, payouts
+    "krajrik",
     "top-up",
     "topup",
     "deposit",
@@ -110,7 +113,7 @@ def match_transfers(db: Session, household_id: int) -> int:
 def _fits_second_leg(
     t: Transaction, source: Transaction, target_id: int | None, accounts: dict[int, Account]
 ) -> bool:
-    if t.account_id == source.account_id or t.transfer_id is not None:
+    if t.account_id == source.account_id:
         return False
     if abs((_day(t) - _day(source)).days) > MAX_DAYS_APART:
         return False
@@ -118,24 +121,43 @@ def _fits_second_leg(
         return t.account_id == target_id
     if accounts[t.account_id].type in (AccountType.savings, AccountType.investment):
         return True
+    if accounts[source.account_id].type in (AccountType.savings, AccountType.investment):
+        return True
     out_tx, in_tx = (source, t) if source.amount_cents < 0 else (t, source)
     return _strong_link(out_tx, in_tx, accounts) or _weak_link(out_tx, in_tx, accounts)
 
 
 def complete_one_sided_transfers(db: Session, household_id: int) -> int:
-    """Join a real row to a transfer that so far has only one side.
+    """Join the two sides of a move between own accounts when one side is still alone.
 
     A rule (or a person) marks a payment as "to an own account" before the other account's
-    statement is imported; or a transfer rule gave it a mirror leg in a savings pot whose
-    statement arrives later. When that account's matching row (opposite amount, a few days apart)
-    shows up, it becomes the second leg and any mirror leg is dropped, so nothing is counted twice.
-    Without a mirror, the other row must be in a savings/investment account or look like a
-    transfer (same checks as `match_transfers`). Ambiguous candidates are left alone.
+    statement is imported; a transfer rule may also have given it a mirror leg in a savings pot.
+    When the other account's matching row (opposite amount, a few days apart) shows up, it
+    becomes the second leg and any mirror leg is dropped, so nothing is counted twice. The other
+    row may be free, or itself the only side of another rule/manual transfer (e.g. Krājrīks
+    round-ups are marked by the same built-in rule in both statements); then the two transfers
+    are merged. Without a mirror, one account must be a savings/investment account or the texts
+    must look like a transfer (same checks as `match_transfers`). Ambiguous candidates are left
+    alone.
     """
     accounts = {
         a.id: a for a in db.scalars(select(Account).where(Account.household_id == household_id))
     }
-    free = [
+    # transfer id -> its legs, for every non-auto transfer
+    groups: dict[int, list[Transaction]] = {}
+    for leg in db.scalars(
+        select(Transaction)
+        .join(Transfer, Transfer.id == Transaction.transfer_id)
+        .where(Transfer.household_id == household_id, Transfer.matched_by != "auto")
+    ):
+        groups.setdefault(leg.transfer_id, []).append(leg)
+
+    def lone_leg(legs: list[Transaction]) -> Transaction | None:
+        real = [t for t in legs if t.hint != MIRROR]
+        return real[0] if len(real) == 1 else None
+
+    # Rows that may become a second leg: free ones, and lone legs without a mirror.
+    pool: list[Transaction] = [
         t
         for t in db.scalars(
             select(Transaction).where(
@@ -147,28 +169,30 @@ def complete_one_sided_transfers(db: Session, household_id: int) -> int:
         )
         if t.hint != MIRROR
     ]
+    pool += [legs[0] for legs in groups.values() if len(legs) == 1 and legs[0].hint != MIRROR]
     by_amount: dict[int, list[Transaction]] = {}
-    for tx in free:
+    for tx in pool:
         by_amount.setdefault(tx.amount_cents, []).append(tx)
 
     joined = 0
-    transfers = db.scalars(
-        select(Transfer).where(Transfer.household_id == household_id, Transfer.matched_by != "auto")
-    )
-    for transfer in list(transfers):
-        legs = list(db.scalars(select(Transaction).where(Transaction.transfer_id == transfer.id)))
-        real = [t for t in legs if t.hint != MIRROR]
-        mirrors = [t for t in legs if t.hint == MIRROR]
-        if len(real) != 1:
+    used: set[int] = set()
+    # Outgoing sides first, so a pair of two lone legs is handled once, from the paying side.
+    order = sorted(groups.items(), key=lambda kv: (lone_leg(kv[1]) or kv[1][0]).amount_cents)
+    for transfer_id, legs in order:
+        source = lone_leg(legs)
+        if source is None or source.id in used:
             continue
-        source = real[0]
+        mirrors = [t for t in legs if t.hint == MIRROR]
         target_id = mirrors[0].account_id if mirrors else None
-
         candidates = [
             t
             for t in by_amount.get(-source.amount_cents, [])
-            if _fits_second_leg(t, source, target_id, accounts)
+            if t.id not in used and _fits_second_leg(t, source, target_id, accounts)
         ]
+        # Same text on both sides (Swedbank round-ups) settles ties between equal amounts.
+        same_text = [t for t in candidates if t.description == source.description]
+        if len(same_text) == 1:
+            candidates = same_text
         if not candidates:
             continue
         candidates.sort(key=lambda t: abs((_day(t) - _day(source)).days))
@@ -177,8 +201,13 @@ def complete_one_sided_transfers(db: Session, household_id: int) -> int:
             continue
         for mirror in mirrors:
             db.delete(mirror)
-        best.transfer_id = transfer.id
+        old_transfer = best.transfer_id
+        best.transfer_id = transfer_id
         best.category_id = None
+        if old_transfer is not None:
+            db.flush()
+            db.delete(db.get(Transfer, old_transfer))
+        used.update((source.id, best.id))
         joined += 1
     db.flush()
     return joined
