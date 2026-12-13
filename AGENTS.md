@@ -114,7 +114,9 @@ Always run `pnpm check` before you consider a change done.
 - No daisyUI or other component kits. Style with Tailwind utilities and the theme tokens in
   `src/index.css` (`bg-background`, `text-muted-foreground`, ...). App-specific tokens:
   `text-positive` / `text-negative` for money in/out, `warning` for "needs attention".
-- Long pickers (categories, accounts) use `NativeSelect` so phones get the native picker.
+- Categories are picked with `CategorySelect`, a shadcn Combobox (Popover + Command, `cmdk`)
+  with a substring search filter; never a plain select for categories. Short pickers (accounts,
+  kinds) use `NativeSelect` so phones get the native picker.
   Month selection uses `MonthField` (Popover + the third-party shadcn `MonthPicker` from
   github.com/gr3enk/shadcn-ui-monthpicker, value `YYYY-MM`), never `<input type="month">`.
   Confirmations use `ConfirmDialog` (AlertDialog), never `window.confirm`. Notifications use

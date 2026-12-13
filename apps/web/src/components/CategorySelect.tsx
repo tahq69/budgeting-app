@@ -1,11 +1,31 @@
+import { Check, ChevronsUpDown } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
+import { Button } from '@/components/ui/button'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from '@/components/ui/command'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import type { Category, CategoryKind } from '../api'
 
+/** Plain "contains" search (cmdk's default fuzzy match is too loose for category names). */
+function containsFilter(value: string, search: string, keywords?: string[]): number {
+  const needle = search.trim().toLowerCase()
+  if (!needle) return 1
+  return [value, ...(keywords ?? [])].some((v) => v.toLowerCase().includes(needle)) ? 1 : 0
+}
+
 /**
- * Category picker grouped by parent. A native select (shadcn NativeSelect) because the list is
- * long and the phone's own picker handles that best.
+ * Searchable category picker: the shadcn Combobox pattern (Popover + Command).
+ * Type to filter, e.g. "топ" finds "Транспорт / Топливо". Sub-categories are listed under their
+ * parent and also match on the parent's name.
  */
 export function CategorySelect({
   categories,
@@ -29,30 +49,82 @@ export function CategorySelect({
   id?: string
 }) {
   const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
   const kinds: CategoryKind[] = kind ? [kind] : ['expense', 'income']
+  const byId = new Map(categories.map((c) => [c.id, c]))
+  const selected = value !== null ? byId.get(value) : undefined
+  const parent = selected?.parent_id ? byId.get(selected.parent_id) : undefined
+  const noneLabel = emptyLabel ?? t('tx.noCategory')
+
+  const pick = (next: number | null) => {
+    onChange(next)
+    setOpen(false)
+  }
+
   return (
-    <NativeSelect
-      id={id}
-      size={size}
-      className={cn('w-full', highlightEmpty && value === null && 'border-warning', className)}
-      value={value ?? ''}
-      onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
-    >
-      <NativeSelectOption value="">{emptyLabel ?? t('tx.noCategory')}</NativeSelectOption>
-      {kinds.map((k) => (
-        <NativeSelectOptGroup key={k} label={t(`tx.kinds.${k}`)}>
-          {categories
-            .filter((r) => r.parent_id === null && r.kind === k)
-            .flatMap((r) => [
-              <NativeSelectOption key={r.id} value={r.id}>{r.name}</NativeSelectOption>,
-              ...categories
-                .filter((c) => c.parent_id === r.id)
-                .map((c) => (
-                  <NativeSelectOption key={c.id} value={c.id}>{'   '}{c.name}</NativeSelectOption>
-                )),
-            ])}
-        </NativeSelectOptGroup>
-      ))}
-    </NativeSelect>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          id={id}
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          size={size === 'sm' ? 'sm' : 'default'}
+          className={cn(
+            'w-full justify-between font-normal',
+            !selected && 'text-muted-foreground',
+            highlightEmpty && !selected && 'border-warning',
+            className,
+          )}
+        >
+          <span className="truncate">
+            {selected ? (
+              <>
+                {parent && <span className="text-muted-foreground">{parent.name} / </span>}
+                {selected.name}
+              </>
+            ) : (
+              noneLabel
+            )}
+          </span>
+          <ChevronsUpDown className="opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-(--radix-popover-trigger-width) min-w-64 p-0" align="start">
+        <Command filter={containsFilter}>
+          <CommandInput placeholder={t('tx.searchCategory')} className="h-9" />
+          <CommandList>
+            <CommandEmpty>{t('tx.noCategoryFound')}</CommandEmpty>
+            <CommandGroup>
+              <CommandItem value={`__none__ ${noneLabel}`} onSelect={() => pick(null)}>
+                <span className="text-muted-foreground">{noneLabel}</span>
+                <Check className={cn('ml-auto', value === null ? 'opacity-100' : 'opacity-0')} />
+              </CommandItem>
+            </CommandGroup>
+            {kinds.map((k) => (
+              <div key={k}>
+                <CommandSeparator />
+                <CommandGroup heading={t(`tx.kinds.${k}`)}>
+                  {categories
+                    .filter((r) => r.parent_id === null && r.kind === k)
+                    .flatMap((root) => [root, ...categories.filter((c) => c.parent_id === root.id)])
+                    .map((c) => {
+                      const isChild = c.parent_id !== null
+                      const path = isChild ? `${byId.get(c.parent_id!)?.name} / ${c.name}` : c.name
+                      return (
+                        <CommandItem key={c.id} value={`${c.id} ${path}`} keywords={[path]} onSelect={() => pick(c.id)}>
+                          <span className={cn(isChild && 'pl-4')}>{c.name}</span>
+                          <Check className={cn('ml-auto', value === c.id ? 'opacity-100' : 'opacity-0')} />
+                        </CommandItem>
+                      )
+                    })}
+                </CommandGroup>
+              </div>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   )
 }

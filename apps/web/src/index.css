@@ -130,3 +130,8 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* shadcn NativeSelect wraps the <select> in a w-fit div; let "w-full" on the select stretch it. */
+[data-slot="native-select-wrapper"]:has(> select.w-full) {
+  width: 100%;
+}

@@ -234,7 +234,9 @@
     "similarUpdated_few": "Ещё {{count}} похожие операции получили категорию",
     "similarUpdated_many": "Ещё {{count}} похожих операций получили категорию",
     "similarUpdated_other": "Ещё {{count}} похожие операции получили категорию",
-    "allMonths": "Все месяцы"
+    "allMonths": "Все месяцы",
+    "searchCategory": "Найти категорию…",
+    "noCategoryFound": "Категория не найдена"
   },
   "rules": {
     "pattern": "Текст содержит",
