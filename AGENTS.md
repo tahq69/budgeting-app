@@ -83,6 +83,14 @@ Always run `pnpm check` before you consider a change done.
   (e.g. Swedbank card payment `Revolut**…` −400 ↔ Revolut `Apple Pay deposit` +400) or one leg
   (to an untracked own account: Krājrīks round-ups, Revolut investment account). Transfers are
   **never** income or spending in reports.
+- **Debt payoff plan** (`services/payoff.py`, `GET/PUT /api/debts/plan`, `components/PayoffPlan.tsx`):
+  month-by-month simulation of all open debts from their *estimated* balance (`as of` balance minus
+  linked `loan_principal` rows booked after that date; also `DebtOut.estimated_balance_cents`).
+  Interest = rate/12 of the balance; every debt gets its minimum; snowball/avalanche keep paying
+  the same total (minimums + `households.payoff_extra_cents`), so freed minimums roll over to the
+  target (smallest balance / highest rate first, re-ranked monthly). "minimum" is the baseline
+  without extra or roll-over. Over 600 months = "never" (`months: null`). `?extra_cents=`
+  previews without saving; PUT saves extra + strategy (`households.payoff_strategy`).
 - **Savings pots**: accounts of type `savings` / `investment` without statements of their own
   (pension 3rd pillar, a child's savings). A transfer rule with `target_account_id` (or a manual
   "transfer to savings" in Operations) adds a **mirror leg** there: a transaction with
@@ -202,6 +210,6 @@ Always run `pnpm check` before you consider a change done.
 ## Roadmap
 
 1. Foundation ✅  2. Statement imports, rules, transfer matching ✅
-3. Debt payoff: snowball vs avalanche plans, payoff dates, using linked loan payments
+3. Debt payoff plans ✅ (snowball / avalanche / minimum-only, extra per month, payoff dates)
 4. Savings pots fed by transfer rules ✅; still to do: monthly category budgets, savings goals,
    Home Assistant add-on packaging

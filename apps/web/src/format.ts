@@ -48,3 +48,20 @@ export function centsToInput(cents: number): string {
   const text = (cents / 100).toFixed(2)
   return currentLocale().startsWith('ru') ? text.replace('.', ',') : text
 }
+
+/** "2027-03" -> "март 2027" / "March 2027" */
+export function formatMonth(ym: string): string {
+  return dateFormatter('monthYear', { month: 'long', year: 'numeric' })
+    .format(new Date(`${ym}-01T00:00`))
+    .replace(/\s*г\.$/, '')
+}
+
+/** "2027-03" -> "мар. 27" / "Mar 27", for chart axes */
+export function formatMonthShort(ym: string): string {
+  return dateFormatter('monthShortYear', { month: 'short', year: '2-digit' }).format(new Date(`${ym}-01T00:00`))
+}
+
+/** 18000000 -> "180 тыс. €" / "€180K", for chart axes */
+export function formatMoneyCompact(cents: number): string {
+  return numberFmt('moneyCompact', { style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: 1 }).format(cents / 100)
+}

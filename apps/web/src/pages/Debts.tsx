@@ -17,6 +17,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ErrorAlert } from '../components/ErrorAlert'
 import { MoneyInput } from '../components/MoneyInput'
 import { PageHeader } from '../components/PageHeader'
+import { PayoffPlan } from '../components/PayoffPlan'
 import { formatDate, formatMoney } from '../format'
 
 const KINDS: DebtKind[] = ['loan', 'mortgage', 'credit_card', 'leasing', 'personal', 'other']
@@ -57,7 +58,8 @@ export function Debts() {
       )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {debts.data?.map((d) => {
-          const paid = d.original_amount_cents - d.current_balance_cents
+          const balance = d.estimated_balance_cents ?? d.current_balance_cents
+          const paid = d.original_amount_cents - balance
           const pct = d.original_amount_cents ? Math.round((paid / d.original_amount_cents) * 100) : 0
           return (
             <Card key={d.id} className={d.is_closed ? 'opacity-60' : ''}>
@@ -74,8 +76,16 @@ export function Debts() {
                 </CardAction>
               </CardHeader>
               <CardContent className="space-y-2">
-                <div className="text-negative text-2xl font-semibold tabular-nums">{formatMoney(d.current_balance_cents)}</div>
-                <div className="text-muted-foreground text-xs">{t('debts.balanceAsOf')}: {formatDate(d.balance_as_of)}</div>
+                <div className="text-negative text-2xl font-semibold tabular-nums">{formatMoney(balance)}</div>
+                <div className="text-muted-foreground text-xs">
+                  {balance === d.current_balance_cents
+                    ? `${t('debts.balanceAsOf')}: ${formatDate(d.balance_as_of)}`
+                    : t('debts.estimatedHint', {
+                        date: formatDate(d.balance_as_of),
+                        amount: formatMoney(d.current_balance_cents),
+                        paid: formatMoney(d.current_balance_cents - balance),
+                      })}
+                </div>
                 <Progress value={pct} className="[&>[data-slot=progress-indicator]]:bg-positive" />
               </CardContent>
               <CardFooter className="text-muted-foreground justify-between text-sm">
@@ -86,6 +96,7 @@ export function Debts() {
           )
         })}
       </div>
+      <PayoffPlan />
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
@@ -104,7 +115,7 @@ function DebtForm({ debt, onDone }: { debt: Debt | null; onDone: () => void }) {
   const [form, setForm] = useState<DebtInput>(debt ? { ...debt, annual_rate_pct: Number(debt.annual_rate_pct) } : EMPTY)
   const [closed, setClosed] = useState(debt?.is_closed ?? false)
   const done = () => {
-    void qc.invalidateQueries({ queryKey: ['debts'] })
+    void qc.invalidateQueries({ queryKey: ['debts'] }) // also the payoff plan
     void qc.invalidateQueries({ queryKey: ['transactions'] })
     onDone()
   }

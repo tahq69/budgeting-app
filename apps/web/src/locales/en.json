@@ -60,7 +60,8 @@
     "noSavings": "Add an account of type “Savings” or “Investments” (3rd pillar pension, a child's savings) and a transfer rule into it.",
     "depositedIn": "+{{amount}} in {{year}}",
     "withdrawn": "{{amount}} taken out",
-    "total": "Total"
+    "total": "Total",
+    "debtFree": "Debt-free"
   },
   "accounts": {
     "title": "Accounts",
@@ -110,7 +111,40 @@
     },
     "deleteTitle": "Delete debt “{{name}}”?",
     "deleteHint": "Its payments stay in transactions but will no longer be linked to the debt.",
-    "perMonth": "/mo"
+    "perMonth": "/mo",
+    "plan": {
+      "title": "Payoff plan",
+      "description": "How much to pay on top of the minimum payments, and which debt to pay first. The monthly payment stays the same: when a debt is paid off, its payment moves to the next one.",
+      "extra": "Extra per month",
+      "extraHint": "On top of all minimum payments",
+      "strategy": "Strategy",
+      "strategies": {
+        "minimum": "Minimum payments only",
+        "snowball": "Snowball",
+        "avalanche": "Avalanche"
+      },
+      "hints": {
+        "snowball": "Smallest debt first: quicker wins.",
+        "avalanche": "Highest interest rate first: the least interest overall."
+      },
+      "save": "Save plan",
+      "debtFree": "Debt-free",
+      "never": "Never paid off",
+      "months_one": "in {{count}} month",
+      "months_other": "in {{count}} months",
+      "interest": "Interest over the whole term",
+      "saves": "{{amount}} less than minimum payments only",
+      "monthly": "Monthly payment",
+      "monthlyHint": "Minimums {{minimum}} + extra {{extra}}",
+      "chartTitle": "Debt left by month",
+      "compare": "Strategies compared",
+      "chosen": "chosen",
+      "order": "Payoff order: {{strategy}}",
+      "paidOff": "Paid off",
+      "assumptions": "Monthly calculation: interest = annual rate / 12 of the balance; minimum payments stay the same. Today's balance = the balance on its date minus principal paid by statement payments since then.",
+      "interestShort": "Interest"
+    },
+    "estimatedHint": "On {{date}}: {{amount}}, {{paid}} paid since"
   },
   "settings": {
     "title": "Settings",

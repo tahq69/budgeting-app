@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -160,6 +161,48 @@ class DebtUpdate(BaseModel):
 class DebtOut(ORM, DebtBase):
     id: int
     is_closed: bool
+    # Balance today: the "as of" balance minus principal paid by linked bank rows since then.
+    estimated_balance_cents: int | None = None
+
+
+PayoffStrategy = Literal["minimum", "snowball", "avalanche"]
+
+
+class PayoffSettings(BaseModel):
+    extra_cents: int = Field(default=0, ge=0, le=100_000_000)
+    strategy: Literal["snowball", "avalanche"] = "avalanche"
+
+
+class PayoffDebt(BaseModel):
+    id: int
+    name: str
+    balance_cents: int
+    annual_rate_pct: float
+    minimum_payment_cents: int
+
+
+class PayoffDebtOutcome(BaseModel):
+    debt_id: int
+    order: int
+    payoff_month: str | None
+    interest_cents: int
+
+
+class PayoffStrategyResult(BaseModel):
+    strategy: PayoffStrategy
+    months: int | None
+    debt_free_month: str | None
+    total_interest_cents: int
+    total_paid_cents: int
+    debts: list[PayoffDebtOutcome]
+    balances: list[int]
+
+
+class PayoffPlan(PayoffSettings):
+    start_month: str  # month of the first planned payment, "YYYY-MM"
+    monthly_payment_cents: int  # minimums + extra
+    debts: list[PayoffDebt]
+    strategies: list[PayoffStrategyResult]
 
 
 # --- imports ------------------------------------------------------------------

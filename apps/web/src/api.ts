@@ -49,9 +49,31 @@ export interface Debt {
   minimum_payment_cents: number
   payment_day: number | null
   is_closed: boolean
+  estimated_balance_cents: number | null
 }
 
-export type DebtInput = Omit<Debt, 'id' | 'is_closed'>
+export type DebtInput = Omit<Debt, 'id' | 'is_closed' | 'estimated_balance_cents'>
+
+export type PayoffStrategy = 'minimum' | 'snowball' | 'avalanche'
+
+export interface PayoffStrategyResult {
+  strategy: PayoffStrategy
+  months: number | null
+  debt_free_month: string | null
+  total_interest_cents: number
+  total_paid_cents: number
+  debts: { debt_id: number; order: number; payoff_month: string | null; interest_cents: number }[]
+  balances: number[]
+}
+
+export interface PayoffPlan {
+  extra_cents: number
+  strategy: 'snowball' | 'avalanche'
+  start_month: string
+  monthly_payment_cents: number
+  debts: { id: number; name: string; balance_cents: number; annual_rate_pct: number; minimum_payment_cents: number }[]
+  strategies: PayoffStrategyResult[]
+}
 
 export class ApiError extends Error {
   status: number
@@ -88,6 +110,7 @@ export const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   delete: (path: string) => request<void>('DELETE', path),
 }
 

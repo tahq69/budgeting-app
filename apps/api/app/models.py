@@ -78,6 +78,11 @@ class Household(Base):
     # Which set of built-in categories/rules this household has received (see seed.py), so
     # defaults a user deleted are not re-created.
     defaults_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Debt payoff plan: money on top of the minimum payments, and which debt gets it first.
+    payoff_extra_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    payoff_strategy: Mapped[str] = mapped_column(
+        String(20), default="avalanche", server_default="avalanche"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     users: Mapped[list["User"]] = relationship(back_populates="household")

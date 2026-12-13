@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
@@ -14,6 +14,7 @@ import {
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api, type SavingsReport } from '../api'
+import { TooltipBox, TooltipRow } from '../components/ChartTooltip'
 import { ErrorAlert } from '../components/ErrorAlert'
 import { PageHeader } from '../components/PageHeader'
 import { dateFormatter, formatMoney } from '../format'
@@ -205,7 +206,7 @@ export function Savings() {
                 <TableBody>
                   {r.months.filter((m) => m.income_cents || m.deposited_cents || m.withdrawn_cents).map((m) => (
                     <TableRow key={m.month}>
-                      <TableCell>{dateFormatter('monthLong', { month: 'long' }).format(new Date(`${m.month}-01T00:00`))}</TableCell>
+                      <TableCell>{dateFormatter('monthName', { month: 'long' }).format(new Date(`${m.month}-01T00:00`))}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatMoney(m.income_cents)}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatMoney(m.deposited_cents)}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatPercent(percent(m.deposited_cents, m.income_cents))}</TableCell>
@@ -233,24 +234,5 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
         {hint && <CardDescription className="text-xs">{hint}</CardDescription>}
       </CardHeader>
     </Card>
-  )
-}
-
-function TooltipBox({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="border-border/50 bg-background grid min-w-36 gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
-      <div className="font-medium">{title}</div>
-      {children}
-    </div>
-  )
-}
-
-function TooltipRow({ name, value, color }: { name: string; value: string; color?: string }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: color ?? 'transparent' }} />
-      <span className="text-muted-foreground flex-1">{name}</span>
-      <span className="text-foreground font-mono font-medium tabular-nums">{value}</span>
-    </div>
   )
 }

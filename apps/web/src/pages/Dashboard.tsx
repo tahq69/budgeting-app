@@ -4,16 +4,18 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
-import { api, type Debt, type SavingsPot } from '../api'
+import { api, type Debt, type PayoffPlan, type SavingsPot } from '../api'
 import { MonthSummaryCard } from '../components/MonthSummaryCard'
 import { PageHeader } from '../components/PageHeader'
-import { formatMoney } from '../format'
+import { formatMoney, formatMonth } from '../format'
 import { useAccounts } from '../queries'
 
 export function Dashboard() {
   const { t } = useTranslation()
   const accounts = useAccounts()
   const debts = useQuery({ queryKey: ['debts'], queryFn: () => api.get<Debt[]>('/debts') })
+  const plan = useQuery({ queryKey: ['debts', 'plan'], queryFn: () => api.get<PayoffPlan>('/debts/plan') })
+  const chosen = plan.data?.strategies.find((r) => r.strategy === plan.data?.strategy)
   const [year] = useState(() => new Date().getFullYear())
   const savings = useQuery({
     queryKey: ['savings', year],
@@ -25,15 +27,20 @@ export function Dashboard() {
   const active = (accounts.data ?? []).filter((a) => !a.is_archived && a.type !== 'loan')
   const openDebts = (debts.data ?? []).filter((d) => !d.is_closed)
   const cash = active.reduce((s, a) => s + a.balance_cents, 0)
-  const debtTotal = openDebts.reduce((s, d) => s + d.current_balance_cents, 0)
+  const balance = (d: Debt) => d.estimated_balance_cents ?? d.current_balance_cents
+  const debtTotal = openDebts.reduce((s, d) => s + balance(d), 0)
   const minimum = openDebts.reduce((s, d) => s + d.minimum_payment_cents, 0)
 
   return (
     <div className="space-y-6">
       <PageHeader title={t('nav.dashboard')} />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label={t('dashboard.totalDebt')} value={formatMoney(debtTotal)} className="text-negative" />
         <Stat label={t('dashboard.monthlyMinimum')} value={formatMoney(minimum)} />
+        {chosen && plan.data!.debts.length > 0 && (
+          <Stat label={`${t('dashboard.debtFree')} · ${t(`debts.plan.strategies.${chosen.strategy}`)}`}
+            value={chosen.debt_free_month ? formatMonth(chosen.debt_free_month) : t('debts.plan.never')} />
+        )}
         <Stat label={t('dashboard.netWorth')} value={formatMoney(cash)} className={cash < 0 ? 'text-negative' : 'text-positive'} />
       </div>
 
@@ -47,13 +54,13 @@ export function Dashboard() {
           <CardContent className="space-y-3">
             {openDebts.length === 0 && <p className="text-muted-foreground text-sm">{t('dashboard.noDebts')}</p>}
             {openDebts.map((d) => {
-              const paid = d.original_amount_cents - d.current_balance_cents
+              const paid = d.original_amount_cents - balance(d)
               const pct = d.original_amount_cents ? Math.round((paid / d.original_amount_cents) * 100) : 0
               return (
                 <div key={d.id} className="space-y-1">
                   <div className="flex justify-between text-sm">
                     <span>{d.name}</span>
-                    <span>{formatMoney(d.current_balance_cents)}</span>
+                    <span>{formatMoney(balance(d))}</span>
                   </div>
                   <Progress value={pct} className="[&>[data-slot=progress-indicator]]:bg-positive" />
                 </div>
