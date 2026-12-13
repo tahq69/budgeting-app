@@ -1,0 +1,102 @@
+{
+  "app": { "title": "Бюджет" },
+  "nav": {
+    "dashboard": "Обзор",
+    "transactions": "Операции",
+    "accounts": "Счета",
+    "debts": "Долги",
+    "import": "Импорт",
+    "settings": "Настройки",
+    "logout": "Выйти"
+  },
+  "common": {
+    "save": "Сохранить",
+    "cancel": "Отмена",
+    "add": "Добавить",
+    "edit": "Изменить",
+    "delete": "Удалить",
+    "archive": "В архив",
+    "unarchive": "Из архива",
+    "loading": "Загрузка…",
+    "error": "Что-то пошло не так",
+    "optional": "необязательно",
+    "comingSoon": "Появится на следующем этапе",
+    "shared": "Общий"
+  },
+  "auth": {
+    "login": "Вход",
+    "username": "Логин",
+    "password": "Пароль",
+    "signIn": "Войти",
+    "invalid": "Неверный логин или пароль",
+    "setupTitle": "Первый запуск",
+    "setupHint": "Создайте общий бюджет семьи и первого пользователя. Второго участника можно добавить позже в настройках.",
+    "householdName": "Название бюджета",
+    "displayName": "Имя",
+    "create": "Создать"
+  },
+  "dashboard": {
+    "netWorth": "Деньги на счетах",
+    "totalDebt": "Общий долг",
+    "monthlyMinimum": "Минимальные платежи в месяц",
+    "accounts": "Счета",
+    "debts": "Долги",
+    "noAccounts": "Счетов пока нет.",
+    "noDebts": "Долгов пока нет. Добавьте их, чтобы построить план погашения."
+  },
+  "accounts": {
+    "title": "Счета",
+    "new": "Новый счёт",
+    "name": "Название",
+    "type": "Тип",
+    "institution": "Банк",
+    "identifier": "IBAN или номер",
+    "owner": "Владелец",
+    "openingBalance": "Начальный остаток",
+    "balance": "Остаток",
+    "archived": "В архиве",
+    "types": {
+      "checking": "Текущий счёт",
+      "card": "Карта / e-money",
+      "savings": "Сбережения",
+      "investment": "Инвестиции",
+      "cash": "Наличные",
+      "loan": "Кредит"
+    }
+  },
+  "debts": {
+    "title": "Долги",
+    "new": "Новый долг",
+    "name": "Название",
+    "kind": "Вид",
+    "lender": "Кредитор",
+    "reference": "Номер договора",
+    "referenceHint": "Как он указан в выписке банка, например 25-000000-PK",
+    "originalAmount": "Сумма кредита",
+    "currentBalance": "Текущий остаток",
+    "balanceAsOf": "Остаток на дату",
+    "rate": "Годовая ставка, %",
+    "minimumPayment": "Ежемесячный платёж",
+    "paymentDay": "День платежа",
+    "paid": "Погашено",
+    "closed": "Закрыт",
+    "kinds": {
+      "loan": "Кредит",
+      "mortgage": "Ипотека",
+      "credit_card": "Кредитная карта",
+      "leasing": "Лизинг",
+      "personal": "Личный долг",
+      "other": "Другое"
+    }
+  },
+  "settings": {
+    "title": "Настройки",
+    "members": "Участники бюджета",
+    "addMember": "Добавить участника",
+    "changePassword": "Сменить пароль",
+    "currentPassword": "Текущий пароль",
+    "newPassword": "Новый пароль",
+    "passwordChanged": "Пароль изменён",
+    "memberAdded": "Участник добавлен"
+  }
+}
