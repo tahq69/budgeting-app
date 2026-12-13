@@ -66,3 +66,31 @@ def test_other_household_cannot_see_account(authed, client):
     authed.post("/api/auth/login", json={"username": "other", "password": "secret789"})
     assert authed.get("/api/accounts").json() == []
     assert authed.patch(f"/api/accounts/{acc['id']}", json={"name": "x"}).status_code == 404
+
+
+def test_category_create_rename_delete(authed):
+    cats = {c["name"]: c for c in authed.get("/api/categories").json()}
+    transport = cats["Транспорт"]
+    r = authed.post(
+        "/api/categories", json={"name": "Такси", "kind": "expense", "parent_id": transport["id"]}
+    )
+    assert r.status_code == 201
+    taxi = r.json()
+    dup = authed.post(
+        "/api/categories", json={"name": "Такси", "kind": "expense", "parent_id": transport["id"]}
+    )
+    assert dup.status_code == 409
+    r = authed.patch(f"/api/categories/{taxi['id']}", json={"name": "Такси и каршеринг"})
+    assert r.json()["name"] == "Такси и каршеринг"
+    authed.post("/api/rules", json={"pattern": "bolt", "category_id": taxi["id"]})
+    assert authed.delete(f"/api/categories/{transport['id']}").status_code == 204
+    names = {c["name"] for c in authed.get("/api/categories").json()}
+    assert "Транспорт" not in names and "Такси и каршеринг" not in names and "Топливо" not in names
+    assert not any(r["pattern"] == "bolt" for r in authed.get("/api/rules").json())
+
+
+def test_deleted_default_category_stays_deleted(authed):
+    cats = {c["name"]: c for c in authed.get("/api/categories").json()}
+    authed.delete(f"/api/categories/{cats['Подарки']['id']}")
+    names = {c["name"] for c in authed.get("/api/categories").json()}
+    assert "Подарки" not in names

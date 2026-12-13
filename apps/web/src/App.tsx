@@ -6,7 +6,11 @@ import { Dashboard } from './pages/Dashboard'
 import { Debts } from './pages/Debts'
 import { Import } from './pages/Import'
 import { Login } from './pages/Login'
-import { Settings } from './pages/Settings'
+import { CategoriesSettings } from './pages/settings/Categories'
+import { MembersSettings } from './pages/settings/Members'
+import { ProfileSettings } from './pages/settings/Profile'
+import { RulesSettings } from './pages/settings/Rules'
+import { SettingsIndex } from './pages/settings/SettingsIndex'
 import { Transactions } from './pages/Transactions'
 import { Setup } from './pages/Setup'
 
@@ -28,7 +32,13 @@ export default function App() {
         <Route path="accounts" element={<Accounts />} />
         <Route path="transactions" element={<Transactions />} />
         <Route path="import" element={<Import />} />
-        <Route path="settings" element={<Settings />} />
+        <Route path="settings">
+          <Route index element={<SettingsIndex />} />
+          <Route path="rules" element={<RulesSettings />} />
+          <Route path="categories" element={<CategoriesSettings />} />
+          <Route path="members" element={<MembersSettings />} />
+          <Route path="profile" element={<ProfileSettings me={me.data} />} />
+        </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

@@ -12,6 +12,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet } from 'react-router'
 import { api, type Me } from '../api'
+import { SETTINGS_SECTIONS } from '../pages/settings/sections'
 
 const NAV: { to: string; key: string; icon: LucideIcon; mobile: boolean }[] = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard, mobile: true },
@@ -41,9 +42,21 @@ export function Layout({ me }: { me: Me }) {
         <ul className="menu w-full grow">
           {NAV.map(({ to, key, icon: Icon }) => (
             <li key={to}>
-              <NavLink to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'menu-active' : '')}>
+              <NavLink to={to} end={to === '/' || to === '/settings'}
+                className={({ isActive }) => (isActive ? 'menu-active' : '')}>
                 <Icon size={18} /> {t(`nav.${key}`)}
               </NavLink>
+              {to === '/settings' && (
+                <ul>
+                  {SETTINGS_SECTIONS.map(({ path, key: sKey, icon: SIcon }) => (
+                    <li key={path}>
+                      <NavLink to={`/settings/${path}`} className={({ isActive }) => (isActive ? 'menu-active' : '')}>
+                        <SIcon size={16} /> {t(`settings.sections.${sKey}.title`)}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ul>

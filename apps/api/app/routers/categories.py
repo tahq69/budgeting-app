@@ -1,9 +1,9 @@
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 
 from app.deps import CurrentUser, DbSession
-from app.models import Category, Household
-from app.schemas import CategoryCreate, CategoryOut
+from app.models import Category, CategoryRule, Household, Transaction, User
+from app.schemas import CategoryCreate, CategoryOut, CategoryUpdate
 from app.seed import ensure_defaults
 
 router = APIRouter(prefix="/api/categories", tags=["categories"])
@@ -31,6 +31,78 @@ def create_category(body: CategoryCreate, user: CurrentUser, db: DbSession) -> C
         if parent.kind != body.kind:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Kind must match parent")
     category = Category(household_id=user.household_id, **body.model_dump())
+    category.name = category.name.strip()
+    if _conflict(db, category, category.name):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Такая категория уже есть")
     db.add(category)
     db.commit()
     return category
+
+
+def _get(db: DbSession, user: User, category_id: int) -> Category:
+    cat = db.get(Category, category_id)
+    if cat is None or cat.household_id != user.household_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Category not found")
+    return cat
+
+
+def _conflict(db: DbSession, cat: Category, name: str) -> bool:
+    return bool(
+        db.scalar(
+            select(Category.id).where(
+                Category.household_id == cat.household_id,
+                Category.parent_id.is_(None)
+                if cat.parent_id is None
+                else Category.parent_id == cat.parent_id,
+                Category.name == name,
+                Category.id != cat.id,
+            )
+        )
+    )
+
+
+@router.patch("/{category_id}", response_model=CategoryOut)
+def update_category(
+    category_id: int, body: CategoryUpdate, user: CurrentUser, db: DbSession
+) -> Category:
+    cat = _get(db, user, category_id)
+    if body.name is not None:
+        name = body.name.strip()
+        if _conflict(db, cat, name):
+            raise HTTPException(status.HTTP_409_CONFLICT, "Такая категория уже есть")
+        cat.name = name
+    if "icon" in body.model_fields_set:
+        cat.icon = body.icon
+    db.commit()
+    return cat
+
+
+@router.get("/usage")
+def category_usage(user: CurrentUser, db: DbSession) -> dict[int, int]:
+    """How many transactions use each category (for the delete warning)."""
+    rows = db.execute(
+        select(Transaction.category_id, func.count(Transaction.id))
+        .where(Transaction.household_id == user.household_id, Transaction.category_id.is_not(None))
+        .group_by(Transaction.category_id)
+    ).all()
+    return {cid: n for cid, n in rows}
+
+
+@router.delete("/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_category(category_id: int, user: CurrentUser, db: DbSession) -> None:
+    """Delete a category and its sub-categories. Their transactions become uncategorised
+    (rules may pick them up again) and rules pointing at them are removed."""
+    cat = _get(db, user, category_id)
+    ids = [cat.id, *db.scalars(select(Category.id).where(Category.parent_id == cat.id))]
+    db.execute(
+        update(Transaction)
+        .where(Transaction.category_id.in_(ids))
+        .values(category_id=None, category_locked=False)
+    )
+    for rule in db.scalars(select(CategoryRule).where(CategoryRule.category_id.in_(ids))):
+        db.delete(rule)
+    for child in db.scalars(select(Category).where(Category.parent_id == cat.id)):
+        db.delete(child)
+    db.flush()
+    db.delete(cat)
+    db.commit()

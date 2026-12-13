@@ -2,12 +2,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, type Rule, type RuleAction } from '../api'
-import { CategorySelect } from '../components/CategorySelect'
-import { ErrorAlert, Field } from '../components/Field'
-import { categoryLabel, useCategories } from '../queries'
+import { api, type Rule, type RuleAction } from '../../api'
+import { CategorySelect } from '../../components/CategorySelect'
+import { ErrorAlert, Field } from '../../components/Field'
+import { categoryLabel, useCategories } from '../../queries'
+import { SettingsPage } from './SettingsPage'
 
-export function Rules() {
+export function RulesSettings() {
+  return (
+    <SettingsPage section="rules">
+      <Rules />
+    </SettingsPage>
+  )
+}
+
+function Rules() {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const categories = useCategories()
@@ -64,8 +73,6 @@ export function Rules() {
   return (
     <section className="card bg-base-100 shadow">
       <div className="card-body">
-        <h2 className="card-title">{t('rules.title')}</h2>
-        <p className="text-base-content/70 text-sm">{t('rules.hint')}</p>
         <ErrorAlert error={create.error ?? remove.error ?? apply.error} />
         <form onSubmit={submit} className="grid items-end gap-x-3 sm:grid-cols-[1fr_10rem_1fr_auto]">
           <Field label={t('rules.pattern')}>

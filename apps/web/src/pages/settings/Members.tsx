@@ -1,19 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, type User } from '../api'
-import { ErrorAlert, Field } from '../components/Field'
-import { Rules } from './Rules'
+import { api, type User } from '../../api'
+import { ErrorAlert, Field } from '../../components/Field'
+import { SettingsPage } from './SettingsPage'
 
-export function Settings() {
-  const { t } = useTranslation()
+export function MembersSettings() {
   return (
-    <div className="max-w-3xl space-y-6">
-      <h1 className="text-2xl font-bold">{t('settings.title')}</h1>
-      <Rules />
+    <SettingsPage section="members">
       <Members />
-      <ChangePassword />
-    </div>
+    </SettingsPage>
   )
 }
 
@@ -36,7 +32,6 @@ function Members() {
   return (
     <section className="card bg-base-100 shadow">
       <div className="card-body">
-        <h2 className="card-title">{t('settings.members')}</h2>
         <ul className="list">
           {users.data?.map((u) => (
             <li key={u.id} className="list-row">
@@ -66,39 +61,6 @@ function Members() {
           <button className="btn btn-primary btn-sm mt-3" disabled={add.isPending}>{t('common.add')}</button>
         </form>
       </div>
-    </section>
-  )
-}
-
-function ChangePassword() {
-  const { t } = useTranslation()
-  const [form, setForm] = useState({ current_password: '', new_password: '' })
-  const change = useMutation({
-    mutationFn: () => api.post('/auth/password', form),
-    onSuccess: () => setForm({ current_password: '', new_password: '' }),
-  })
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    change.mutate()
-  }
-  return (
-    <section className="card bg-base-100 shadow">
-      <form className="card-body" onSubmit={submit}>
-        <h2 className="card-title">{t('settings.changePassword')}</h2>
-        <ErrorAlert error={change.error} />
-        {change.isSuccess && <div className="alert alert-success alert-soft">{t('settings.passwordChanged')}</div>}
-        <Field label={t('settings.currentPassword')}>
-          <input className="input w-full" type="password" required autoComplete="current-password"
-            value={form.current_password} onChange={(e) => setForm({ ...form, current_password: e.target.value })} />
-        </Field>
-        <Field label={t('settings.newPassword')}>
-          <input className="input w-full" type="password" required minLength={8} autoComplete="new-password"
-            value={form.new_password} onChange={(e) => setForm({ ...form, new_password: e.target.value })} />
-        </Field>
-        <div className="card-actions">
-          <button className="btn btn-primary btn-sm" disabled={change.isPending}>{t('common.save')}</button>
-        </div>
-      </form>
     </section>
   )
 }

@@ -107,6 +107,11 @@ class CategoryCreate(BaseModel):
     icon: str | None = None
 
 
+class CategoryUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    icon: str | None = None
+
+
 class CategoryOut(ORM):
     id: int
     name: str

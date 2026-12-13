@@ -252,9 +252,21 @@ def seed_rules(db: Session, household: Household) -> None:
     db.flush()
 
 
+# Bump when DEFAULT_CATEGORIES or the default rules gain something existing households should get.
+DEFAULTS_VERSION = 2
+
+
 def ensure_defaults(db: Session, household: Household) -> None:
+    """Give the household any built-in categories/rules added since it was last updated.
+
+    Runs once per DEFAULTS_VERSION, so a default category or rule the user deleted stays deleted.
+    """
+    if household.defaults_version >= DEFAULTS_VERSION:
+        return
     seed_categories(db, household)
     seed_rules(db, household)
+    household.defaults_version = DEFAULTS_VERSION
+    db.flush()
 
 
 def create_household(db: Session, name: str, currency: str = "EUR") -> Household:
