@@ -75,7 +75,16 @@ DEFAULT_CATEGORIES: dict[CategoryKind, list[tuple[str, str, str, list[tuple[str,
 # "counterparty + description". Tuned to Latvian merchants seen in Swedbank / Revolut statements.
 DEFAULT_CATEGORY_RULES: list[tuple[str, list[str]]] = [
     ("Проценты по долгам", ["uzkrātie procenti", "uzkratie procenti"]),
-    ("Банковские комиссии", ["komisija", "pamata komplekta", "mēneša maksa", "kartes maksa"]),
+    (
+        "Банковские комиссии",
+        [
+            "komisija",
+            "pamata komplekta",
+            "mēneša maksa",
+            "kartes maksa",
+            "administratīvie izdevumi",  # Swedbank Life Insurance policy fee
+        ],
+    ),
     ("Снятие наличных", ["naudas izsn", "cash withdrawal", "atm withdrawal"]),
     (
         "Продукты",
@@ -196,6 +205,7 @@ DEFAULT_CATEGORY_RULES: list[tuple[str, list[str]]] = [
     ),
     ("Одежда", ["h&m", "zara", "lindex", "reserved", "sportland", "decathlon", "pepco"]),
     ("Подарки", ["flowers", "flowerful", "florely", "ziedi", "puķ"]),
+    ("Страхование", ["dzīvības apdrošināšan", "dzivibas apdrosinasan"]),
     (
         "Налоги и пошлины",
         [
@@ -287,6 +297,7 @@ RULES_ADDED_IN: dict[int, set[str]] = {
         "depozīta procentu",
         "depozita procentu",
     },
+    4: {"administratīvie izdevumi", "dzīvības apdrošināšan", "dzivibas apdrosinasan"},
 }
 
 
@@ -334,7 +345,7 @@ def seed_rules(db: Session, household: Household, only: set[str] | None = None) 
 
 
 # Bump when DEFAULT_CATEGORIES or the default rules gain something existing households should get.
-DEFAULTS_VERSION = 3
+DEFAULTS_VERSION = 4
 
 
 def ensure_defaults(db: Session, household: Household) -> None:

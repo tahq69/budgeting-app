@@ -1,0 +1,4 @@
+"Klienta konts";"Ieraksta tips";"Datums";"Saņēmējs/Maksātājs";"Informācija saņēmējam";"Summa";"Valūta";"Debets/Kredīts";"Arhīva kods";"Maksājuma veids";"Refernces numurs";"Dokumenta numurs";
+"LV00HABA0000000000001";"10";"20.03.2026";"";"Sākuma atlikums";"100,00";"EUR";"K";"";"AS";"";"";
+"LV00HABA0000000000001";"20";"20.03.2026";"SWEDBANK LIFE INSURANCE SE LATVIJAS FILIĀLE";"/RFB/12345678901/TXT/Apdrošināšanas maksājums Uzkrājums bērna nākotnei";"50,00";"EUR";"D";"2026032000000001";"PRV";"";"";
+"LV00HABA0000000000001";"86";"31.03.2026";"";"Beigu atlikums";"50,00";"EUR";"K";"";"LS";"";"";

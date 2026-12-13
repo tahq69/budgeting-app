@@ -84,7 +84,7 @@ export function Import() {
           >
             <FileUp className="text-muted-foreground" />
             <span className="text-sm">{file ? file.name : t('import.choose')}</span>
-            <input ref={inputRef} type="file" accept=".csv,text/csv" className="hidden"
+            <input ref={inputRef} type="file" accept=".csv,text/csv,.xls,application/vnd.ms-excel" className="hidden"
               onChange={(e) => pick(e.target.files?.[0] ?? null)} />
           </label>
 

@@ -128,8 +128,14 @@ Always run `pnpm check` before you consider a change done.
   (principal + interest share it), so `external_id` = archive code + row hash.
 - **Revolut CSV**: `,`-separated; only `State=COMPLETED` rows count; `Fee` is separate and
   balance = previous + Amount − Fee. No row id: `external_id` is a hash of the row.
+- **Swedbank Life Insurance XLS** (investment policy, e.g. child savings; `importers/swedbank_life.py`,
+  read with `xlrd`): one row per fund per event. Only rows with a "Līguma naudas plūsma" (contract
+  cash flow) become transactions: "Iemaksa" (pairs with the bank's "Apdrošināšanas maksājums" via
+  `match_transfers`) and the summary fee rows (insurance → Страхование, admin/guarantee → bank
+  fees, by default rules added in defaults v4). Per-fund rows are skipped and kept in `raw.funds`.
+  The account balance is therefore cash paid in minus fees, not the funds' market value.
 - When adding a bank: new module in `importers/` with `looks_like()` + `parse()`, register it
-  in `importers/detect.py`, add a fake fixture and tests that check the balance reconciles.
+  in `importers/detect.py` (`BINARY_PARSERS` for .xls, sniffed by the OLE header), add a fake fixture and tests that check the balance reconciles.
 
 ## Frontend rules
 

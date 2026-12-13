@@ -190,3 +190,30 @@ def test_point_existing_transfer_at_pot_with_rule(authed):
         json={"is_transfer": True, "transfer_account_id": pot["id"]},
     )
     assert again.status_code == 409
+
+
+def test_life_insurance_policy_statement_pairs_with_bank_payment(authed):
+    sw, _ = _accounts(authed)
+    policy = authed.post(
+        "/api/accounts",
+        json={
+            "name": "Child future",
+            "type": "investment",
+            "institution": "Swedbank Life Insurance",
+        },
+    ).json()
+    _upload(authed, "swedbank_life_payment.csv", sw["id"])
+    p = _upload(authed, "swedbank_life.xls", preview=True).json()
+    assert p["suggested_account_id"] == policy["id"] and p["rows_new"] == 4
+    r = _upload(authed, "swedbank_life.xls", policy["id"]).json()
+    assert r["rows_imported"] == 4 and r["transfers_matched"] == 1
+    assert _balance(authed, policy["id"]) == 4894  # 50.00 paid in, 1.06 of fees
+    txs = authed.get(f"/api/transactions?account_id={policy['id']}").json()
+    cats = {c["id"]: c["name_ru"] for c in authed.get("/api/categories").json()}
+    by_text = {t["description"]: t for t in txs["items"]}
+    assert by_text["Iemaksa"]["transfer_id"] is not None
+    assert cats[by_text["Maksa par dzīvības apdrošināšanu"]["category_id"]] == "Страхование"
+    assert cats[by_text["Administratīvie izdevumi"]["category_id"]] == "Банковские комиссии"
+    assert cats[by_text["Garantētās summas komisija"]["category_id"]] == "Банковские комиссии"
+    pot = authed.get("/api/reports/savings?year=2026").json()[0]
+    assert pot["deposited_cents"] == 5000 and pot["balance_cents"] == 4894

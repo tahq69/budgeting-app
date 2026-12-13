@@ -53,3 +53,21 @@ def test_cp1257_encoding_is_read():
 def test_unknown_files_are_rejected(data):
     with pytest.raises(StatementError):
         parse_statement(data)
+
+
+def test_swedbank_life_xls_keeps_only_cash_flows():
+    s = parse_statement((FIX / "swedbank_life.xls").read_bytes())
+    assert s.source == "swedbank_life_xls"
+    assert [(str(r.booked_on), r.amount_cents, r.description) for r in s.rows] == [
+        ("2026-03-20", 5000, "Iemaksa"),
+        ("2026-04-01", -100, "Maksa par dzīvības apdrošināšanu"),
+        ("2026-04-01", -5, "Administratīvie izdevumi"),
+        ("2026-04-01", -1, "Garantētās summas komisija"),
+    ]
+    assert s.skipped_rows == 6  # per-fund rows: the fee split and the unit purchases
+    assert [f["fund"] for f in s.rows[1].raw["funds"]] == [
+        "Example Equity Fund EUR",
+        "Example Bond ETF",
+    ]
+    again = parse_statement((FIX / "swedbank_life.xls").read_bytes())
+    assert [r.external_id for r in again.rows] == [r.external_id for r in s.rows]

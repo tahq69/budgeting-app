@@ -141,8 +141,8 @@
   },
   "import": {
     "title": "Import statements",
-    "hint": "Upload a Swedbank or Revolut CSV statement. Uploading the same period again is safe: transactions already imported are skipped.",
-    "choose": "Choose or drop a CSV file",
+    "hint": "Upload a Swedbank or Revolut CSV statement, or a Swedbank Life Insurance policy XLS statement. Uploading the same period again is safe: transactions already imported are skipped.",
+    "choose": "Choose or drop a CSV or XLS file",
     "bank": "Bank",
     "period": "Period",
     "rows": "Transactions",

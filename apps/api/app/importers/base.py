@@ -33,7 +33,7 @@ class ParsedRow:
 
 @dataclass
 class ParsedStatement:
-    source: str  # "swedbank_csv" | "revolut_csv"
+    source: str  # "swedbank_csv" | "revolut_csv" | "swedbank_life_xls"
     institution: str
     rows: list[ParsedRow]
     account_identifier: str | None = None  # IBAN when the file says

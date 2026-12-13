@@ -56,8 +56,14 @@ MESSAGES: dict[str, dict[str, str]] = {
     "file_too_large": {"ru": "Файл больше 10 МБ", "en": "The file is larger than 10 MB"},
     "file_empty": {"ru": "Файл пустой", "en": "The file is empty"},
     "file_unknown_format": {
-        "ru": "Формат файла не распознан. Поддерживаются CSV-выписки Swedbank и Revolut.",
-        "en": "Unknown file format. Swedbank and Revolut CSV statements are supported.",
+        "ru": (
+            "Формат файла не распознан. Поддерживаются CSV-выписки Swedbank и Revolut "
+            "и XLS-выписки Swedbank Life Insurance."
+        ),
+        "en": (
+            "Unknown file format. Swedbank and Revolut CSV statements and Swedbank Life "
+            "Insurance XLS statements are supported."
+        ),
     },
     "file_unknown_encoding": {"ru": "Неизвестная кодировка файла", "en": "Unknown file encoding"},
     "bad_amount": {
