@@ -132,3 +132,7 @@ Tests use made-up data only.
 2. **Imports and crosschecks** — Swedbank CSV and Revolut CSV import, duplicate detection, category rules, and matching transfers between own accounts (Swedbank → Revolut top-ups, Krājrīks round-ups) so they are not counted as spending. ✅
 3. **Debt payoff** — link loan payments from statements (principal and interest) to debts, snowball vs avalanche plans, payoff dates, bank schedule import. ✅
 4. **Savings and phone access** — savings pots ✅, recurring payments ✅, backups ✅, savings goals (next).
+
+## License
+
+[MIT](LICENSE)
