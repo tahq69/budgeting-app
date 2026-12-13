@@ -91,8 +91,10 @@ Always run `pnpm check` before you consider a change done.
   undone (`services/savings.py: drop_lonely_mirrors`), and `POST /api/rules/apply` back-fills
   them for one-leg transfers marked before the rule had a target. `GET /api/reports/savings`
   gives balance and paid in / taken out per year; `GET /api/reports/savings/year` adds income
-  and pot payments per month for the Savings page (share of income = paid in / income). Never import a statement into a pot account
-  that is fed by mirrors (it would double count).
+  and pot payments per month for the Savings page (share of income = paid in / income). When that account's own statement is imported later,
+  `matching.complete_one_sided_transfers` makes the real row the second leg and deletes the
+  mirror (and undoing that import brings the mirror back), so nothing is counted twice. The
+  same step completes one-sided rule/manual transfers when the other account's row arrives.
 - **Loan payments**: Swedbank rows `Aizdevuma pamatsumma: <ref>` (principal) and
   `Uzkrātie procenti: <ref>` (interest) are parsed with `hint` = `loan_principal` /
   `loan_interest` and `reference`, then linked to the `Debt` whose `reference` matches.

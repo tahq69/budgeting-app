@@ -8,13 +8,14 @@ from app.importers import ParsedStatement
 from app.models import Account, Household, ImportBatch, Transaction, Transfer, User
 from app.seed import ensure_defaults
 from app.services.matching import (
+    complete_one_sided_transfers,
     delete_orphan_transfers,
     link_debt_payments,
     match_transfers,
     unknown_loan_references,
 )
 from app.services.rules import apply_rules
-from app.services.savings import drop_lonely_mirrors
+from app.services.savings import drop_lonely_mirrors, link_existing_transfers
 
 
 @dataclass
@@ -143,6 +144,7 @@ def import_statement(
     debts_linked = link_debt_payments(db, user.household_id)
     matched = match_transfers(db, user.household_id)
     rule_stats = apply_rules(db, user.household_id, new)
+    matched += complete_one_sided_transfers(db, user.household_id)
 
     batch.rows_imported = len(new)
     batch.rows_skipped = batch.rows_total - len(new)
@@ -173,6 +175,8 @@ def undo_import(db: Session, batch: ImportBatch) -> int:
     count = db.execute(delete(Transaction).where(Transaction.import_batch_id == batch.id)).rowcount
     drop_lonely_mirrors(db, batch.household_id)
     delete_orphan_transfers(db, batch.household_id)
+    # A payment whose real other side was just removed gets its rule's mirror leg back.
+    link_existing_transfers(db, batch.household_id)
     # A transfer that lost one leg is no longer a valid pair: release the other leg.
     for transfer in db.scalars(select(Transfer).where(Transfer.household_id == batch.household_id)):
         legs = list(db.scalars(select(Transaction).where(Transaction.transfer_id == transfer.id)))

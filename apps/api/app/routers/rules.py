@@ -6,6 +6,7 @@ from app.i18n import tr
 from app.models import Category, CategoryRule, Household, RuleAction, Transaction
 from app.schemas import RuleApplyResult, RuleChanges, RuleCreate, RuleOut, TransactionOut
 from app.seed import ensure_defaults
+from app.services.matching import complete_one_sided_transfers
 from app.services.rules import apply_rules
 from app.services.savings import link_existing_transfers, valid_target
 
@@ -72,6 +73,7 @@ def apply_all(user: CurrentUser, db: DbSession) -> RuleApplyResult:
     log: list[tuple[CategoryRule, Transaction]] = []
     stats = apply_rules(db, user.household_id, txs, log, recategorize=True)
     stats["transfers"] += link_existing_transfers(db, user.household_id, log)
+    complete_one_sided_transfers(db, user.household_id)
     db.commit()
     by_rule: dict[int, RuleChanges] = {}
     for rule, tx in log:

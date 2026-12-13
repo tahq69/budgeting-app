@@ -1,4 +1,4 @@
-from tests.test_imports import _accounts, _upload
+from tests.test_imports import FIX, _accounts, _upload
 
 
 def _savings(c, sw_id):
@@ -116,3 +116,46 @@ def test_user_transfer_rule_overrides_builtin_category(authed):
     authed.post("/api/rules/apply")
     tx = authed.get("/api/transactions?q=nezin").json()["items"][0]
     assert tx["category_id"] == cats["Подарки"]
+
+
+def _upload_text(c, name, text, account_id):
+    return c.post(
+        "/api/imports",
+        files={"file": (name, text.encode())},
+        data={"account_id": str(account_id)},
+    )
+
+
+# A Swedbank statement of the savings account itself: the 0.66 round-up arrives on 03.03.
+SAVINGS_CSV = (FIX / "swedbank_savings.csv").read_text()
+
+
+def test_imported_savings_statement_completes_rule_transfer(authed):
+    sw, _ = _accounts(authed)
+    pot, _ = _savings(authed, sw["id"])
+    authed.post(
+        "/api/rules",
+        json={"pattern": "iemaksa krājrīkā", "action": "transfer", "target_account_id": pot["id"]},
+    )
+    authed.post("/api/rules/apply")
+    assert _balance(authed, pot["id"]) == 10066  # opening 100.00 + mirror 0.66
+    batch = _upload_text(authed, "savings.csv", SAVINGS_CSV, pot["id"]).json()
+    items = authed.get(f"/api/transactions?account_id={pot['id']}").json()["items"]
+    # the real row replaced the mirror: one row, part of the transfer, balance not doubled
+    assert [(t["amount_cents"], t["hint"]) for t in items] == [(66, None)]
+    assert items[0]["transfer_id"] is not None
+    assert _balance(authed, pot["id"]) == 10066
+    # undoing the savings import brings the mirror back
+    authed.delete(f"/api/imports/{batch['batch_id']}")
+    items = authed.get(f"/api/transactions?account_id={pot['id']}").json()["items"]
+    assert [(t["amount_cents"], t["hint"]) for t in items] == [(66, "mirror")]
+
+
+def test_rule_transfer_without_target_gets_its_savings_side(authed):
+    sw, _ = _accounts(authed)
+    pot, _ = _savings(authed, sw["id"])  # built-in rule marks the round-up as one-sided
+    _upload_text(authed, "savings.csv", SAVINGS_CSV, pot["id"])
+    row = authed.get(f"/api/transactions?account_id={pot['id']}").json()["items"][0]
+    assert row["transfer_id"] is not None and row["category_id"] is None
+    month = authed.get("/api/reports/month?month=2026-03").json()
+    assert month["income_cents"] == 250000  # the 0.66 is not income

@@ -5,7 +5,8 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Account, Category, Debt, Transaction, Transfer
+from app.models import Account, AccountType, Category, Debt, Transaction, Transfer
+from app.services.mirror import MIRROR
 
 MAX_DAYS_APART = 4
 TRANSFER_WORDS = (
@@ -106,6 +107,83 @@ def match_transfers(db: Session, household_id: int) -> int:
     return linked
 
 
+def _fits_second_leg(
+    t: Transaction, source: Transaction, target_id: int | None, accounts: dict[int, Account]
+) -> bool:
+    if t.account_id == source.account_id or t.transfer_id is not None:
+        return False
+    if abs((_day(t) - _day(source)).days) > MAX_DAYS_APART:
+        return False
+    if target_id is not None:
+        return t.account_id == target_id
+    if accounts[t.account_id].type in (AccountType.savings, AccountType.investment):
+        return True
+    out_tx, in_tx = (source, t) if source.amount_cents < 0 else (t, source)
+    return _strong_link(out_tx, in_tx, accounts) or _weak_link(out_tx, in_tx, accounts)
+
+
+def complete_one_sided_transfers(db: Session, household_id: int) -> int:
+    """Join a real row to a transfer that so far has only one side.
+
+    A rule (or a person) marks a payment as "to an own account" before the other account's
+    statement is imported; or a transfer rule gave it a mirror leg in a savings pot whose
+    statement arrives later. When that account's matching row (opposite amount, a few days apart)
+    shows up, it becomes the second leg and any mirror leg is dropped, so nothing is counted twice.
+    Without a mirror, the other row must be in a savings/investment account or look like a
+    transfer (same checks as `match_transfers`). Ambiguous candidates are left alone.
+    """
+    accounts = {
+        a.id: a for a in db.scalars(select(Account).where(Account.household_id == household_id))
+    }
+    free = [
+        t
+        for t in db.scalars(
+            select(Transaction).where(
+                Transaction.household_id == household_id,
+                Transaction.transfer_id.is_(None),
+                Transaction.debt_id.is_(None),
+                Transaction.category_locked.is_(False),
+            )
+        )
+        if t.hint != MIRROR
+    ]
+    by_amount: dict[int, list[Transaction]] = {}
+    for tx in free:
+        by_amount.setdefault(tx.amount_cents, []).append(tx)
+
+    joined = 0
+    transfers = db.scalars(
+        select(Transfer).where(Transfer.household_id == household_id, Transfer.matched_by != "auto")
+    )
+    for transfer in list(transfers):
+        legs = list(db.scalars(select(Transaction).where(Transaction.transfer_id == transfer.id)))
+        real = [t for t in legs if t.hint != MIRROR]
+        mirrors = [t for t in legs if t.hint == MIRROR]
+        if len(real) != 1:
+            continue
+        source = real[0]
+        target_id = mirrors[0].account_id if mirrors else None
+
+        candidates = [
+            t
+            for t in by_amount.get(-source.amount_cents, [])
+            if _fits_second_leg(t, source, target_id, accounts)
+        ]
+        if not candidates:
+            continue
+        candidates.sort(key=lambda t: abs((_day(t) - _day(source)).days))
+        best = candidates[0]
+        if len(candidates) > 1 and _day(candidates[1]) == _day(best):
+            continue
+        for mirror in mirrors:
+            db.delete(mirror)
+        best.transfer_id = transfer.id
+        best.category_id = None
+        joined += 1
+    db.flush()
+    return joined
+
+
 def link_debt_payments(db: Session, household_id: int) -> int:
     """Attach loan principal/interest rows to the debt whose contract number they mention."""
     debts = {
@@ -171,6 +249,7 @@ def delete_orphan_transfers(db: Session, household_id: int) -> None:
 
 
 __all__ = [
+    "complete_one_sided_transfers",
     "delete_orphan_transfers",
     "link_debt_payments",
     "match_transfers",
