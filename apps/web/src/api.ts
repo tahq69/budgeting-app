@@ -184,6 +184,12 @@ export interface Rule {
   is_default: boolean
 }
 
+export interface RuleApplyResult {
+  categorized: number
+  transfers: number
+  changes: { rule: Rule; transactions: Transaction[] }[]
+}
+
 export interface MonthSummary {
   month: string
   income_cents: number

@@ -109,3 +109,19 @@ def test_bad_file_is_422(authed):
         "/api/imports", files={"file": ("x.csv", b"hello")}, data={"account_id": str(sw["id"])}
     )
     assert r.status_code == 422
+
+
+def test_apply_rules_reports_what_each_rule_changed(authed):
+    sw, _ = _accounts(authed)
+    _upload(authed, "swedbank.csv", sw["id"])
+    cats = {c["name_ru"]: c["id"] for c in authed.get("/api/categories").json()}
+    unknown = authed.get("/api/transactions?uncategorized=true&q=nezin").json()["items"][0]
+    rule = authed.post(
+        "/api/rules", json={"pattern": "nezināms", "category_id": cats["Подарки"]}
+    ).json()
+    r = authed.post("/api/rules/apply").json()
+    assert r["categorized"] >= 1
+    group = next(g for g in r["changes"] if g["rule"]["id"] == rule["id"])
+    assert [t["id"] for t in group["transactions"]] == [unknown["id"]]
+    assert group["transactions"][0]["category_id"] == cats["Подарки"]
+    assert authed.post("/api/rules/apply").json()["changes"] == []

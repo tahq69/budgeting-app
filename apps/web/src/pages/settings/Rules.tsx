@@ -11,10 +11,11 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table'
-import { api, type Rule, type RuleAction } from '../../api'
+import { api, type Rule, type RuleAction, type RuleApplyResult } from '../../api'
 import { CategorySelect } from '../../components/CategorySelect'
 import { ErrorAlert } from '../../components/ErrorAlert'
 import { categoryLabel, useCategories } from '../../queries'
+import { RuleApplyDialog } from './RuleApplyDialog'
 import { SettingsPage } from './SettingsPage'
 
 export function RulesSettings() {
@@ -38,10 +39,12 @@ export function RulesSettings() {
     },
   })
   const remove = useMutation({ mutationFn: (id: number) => api.delete(`/rules/${id}`), onSuccess: refresh })
+  const [applied, setApplied] = useState<RuleApplyResult | null>(null)
   const apply = useMutation({
-    mutationFn: () => api.post<{ categorized: number; transfers: number }>('/rules/apply'),
+    mutationFn: () => api.post<RuleApplyResult>('/rules/apply'),
     onSuccess: (r) => {
-      toast.success(t('rules.applied', { count: r.categorized + r.transfers }))
+      if (r.changes.length > 0) setApplied(r)
+      else toast.info(t('rules.applied', { count: 0 }))
       refresh()
     },
   })
@@ -83,7 +86,8 @@ export function RulesSettings() {
         <CardHeader>
           <CardTitle>{t('rules.mine')}</CardTitle>
           <CardAction>
-            <Button variant="outline" size="sm" onClick={() => apply.mutate()} disabled={apply.isPending}>
+            <Button variant="outline" size="sm" className="h-auto min-h-8 py-1 whitespace-normal"
+              onClick={() => apply.mutate()} disabled={apply.isPending}>
               {t('rules.apply')}
             </Button>
           </CardAction>
@@ -129,6 +133,7 @@ export function RulesSettings() {
           </CollapsibleContent>
         </Card>
       </Collapsible>
+      <RuleApplyDialog result={applied} onClose={() => setApplied(null)} />
     </SettingsPage>
   )
 }

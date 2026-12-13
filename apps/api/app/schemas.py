@@ -271,6 +271,19 @@ class RuleOut(ORM):
     is_default: bool
 
 
+class RuleChanges(BaseModel):
+    """The transactions one rule changed during "apply rules"."""
+
+    rule: RuleOut
+    transactions: list[TransactionOut]
+
+
+class RuleApplyResult(BaseModel):
+    categorized: int
+    transfers: int
+    changes: list[RuleChanges]
+
+
 # --- reports ------------------------------------------------------------------
 
 

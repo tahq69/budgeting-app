@@ -4,7 +4,7 @@ from sqlalchemy import select
 from app.deps import CurrentUser, DbSession
 from app.i18n import tr
 from app.models import Category, CategoryRule, Household, RuleAction, Transaction
-from app.schemas import RuleCreate, RuleOut
+from app.schemas import RuleApplyResult, RuleChanges, RuleCreate, RuleOut, TransactionOut
 from app.seed import ensure_defaults
 from app.services.rules import apply_rules
 
@@ -51,9 +51,10 @@ def delete_rule(rule_id: int, user: CurrentUser, db: DbSession) -> None:
     db.commit()
 
 
-@router.post("/apply")
-def apply_all(user: CurrentUser, db: DbSession) -> dict[str, int]:
-    """Run the rules over every transaction that still has no category."""
+@router.post("/apply", response_model=RuleApplyResult)
+def apply_all(user: CurrentUser, db: DbSession) -> RuleApplyResult:
+    """Run the rules over every transaction that still has no category, and report what each
+    rule changed."""
     txs = db.scalars(
         select(Transaction).where(
             Transaction.household_id == user.household_id,
@@ -61,6 +62,16 @@ def apply_all(user: CurrentUser, db: DbSession) -> dict[str, int]:
             Transaction.transfer_id.is_(None),
         )
     )
-    stats = apply_rules(db, user.household_id, txs)
+    log: list[tuple[CategoryRule, Transaction]] = []
+    stats = apply_rules(db, user.household_id, txs, log)
     db.commit()
-    return stats
+    by_rule: dict[int, RuleChanges] = {}
+    for rule, tx in log:
+        group = by_rule.setdefault(
+            rule.id, RuleChanges(rule=RuleOut.model_validate(rule), transactions=[])
+        )
+        group.transactions.append(TransactionOut.model_validate(tx))
+    for group in by_rule.values():
+        group.transactions.sort(key=lambda t: t.booked_on, reverse=True)
+    changes = sorted(by_rule.values(), key=lambda g: len(g.transactions), reverse=True)
+    return RuleApplyResult(**stats, changes=changes)

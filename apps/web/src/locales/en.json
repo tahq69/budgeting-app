@@ -224,7 +224,9 @@
     "mine": "Your rules",
     "none": "None yet. Add a rule here, or press “Yes, always” after picking a category in transactions.",
     "defaultsHint": "Common Latvian shops, fuel stations, utilities and bank operations.",
-    "show": "Show"
+    "show": "Show",
+    "appliedTitle": "What the rules changed",
+    "appliedHint": "Transactions that got a category or became a transfer. You can change a category under “Transactions”."
   },
   "categories": {
     "add": "New category",

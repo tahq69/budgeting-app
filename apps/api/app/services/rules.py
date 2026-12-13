@@ -35,11 +35,15 @@ def load_rules(db: Session, household_id: int) -> list[CategoryRule]:
 
 
 def apply_rules(
-    db: Session, household_id: int, transactions: Iterable[Transaction]
+    db: Session,
+    household_id: int,
+    transactions: Iterable[Transaction],
+    log: list[tuple[CategoryRule, Transaction]] | None = None,
 ) -> dict[str, int]:
     """Categorise transactions that have no category yet and are not transfers or debt payments.
 
-    The first matching rule wins. Categories picked by hand are never touched.
+    The first matching rule wins. Categories picked by hand are never touched. Pass `log` to get
+    every (rule, transaction) pair that was changed.
     """
     rules = load_rules(db, household_id)
     stats = {"categorized": 0, "transfers": 0}
@@ -58,6 +62,10 @@ def apply_rules(
             elif rule.category_id:
                 tx.category_id = rule.category_id
                 stats["categorized"] += 1
+            else:
+                break
+            if log is not None:
+                log.append((rule, tx))
             break
     db.flush()
     return stats
