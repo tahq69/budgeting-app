@@ -1,9 +1,36 @@
-# Бюджет — household budget
+# Budget — a self-hosted household budget
 
 > Working on the code (or pointing an AI agent at it)? Start with [AGENTS.md](AGENTS.md).
 
-A small self-hosted app for one household: track accounts, pay down debts, and plan savings.
-Russian UI, EUR, two or more family members sharing one budget.
+A small self-hosted app for one household: import bank statements, pay down debts and plan
+savings. Two or more family members share one budget, each with their own login.
+The interface is in Russian and English (switchable), amounts are in EUR.
+
+![Overview](docs/screenshots/dashboard.png)
+
+## Features
+
+- **Statement imports** from Swedbank (CSV, savings account CSV, Life Insurance XLS) and Revolut
+  (CSV), with duplicate detection, category rules and a balance check against the statement.
+- **Transfers between your own accounts** are paired automatically (bank → Revolut top-ups,
+  round-ups into savings), so they are never counted as spending.
+- **Debt payoff plans**: snowball, avalanche or minimum payments only, an extra amount per month,
+  the debt-free date and the interest saved. A bank's loan repayment schedule can be imported.
+- **Savings pots**: how much of your income goes into each savings or investment account.
+- **Recurring payments** detected from statements: what is already paid this month and what is
+  still to come.
+- **Backups**: a daily database snapshot, plus download and restore from the settings.
+- Works on phones, light and dark theme.
+
+| Debts and payoff plan | Savings |
+| --- | --- |
+| ![Debts](docs/screenshots/debts.png) | ![Savings](docs/screenshots/savings.png) |
+| **Transactions** | **Recurring payments** |
+| ![Transactions](docs/screenshots/transactions.png) | ![Recurring payments](docs/screenshots/recurring.png) |
+
+<img src="docs/screenshots/phone-dashboard.png" alt="Overview on a phone" width="260">
+
+The screenshots show made-up demo data.
 
 ## Layout
 
@@ -29,7 +56,7 @@ pnpm dev          # API on http://localhost:8000 (docs at /docs), UI on http://l
 ```
 
 On first open the app asks you to create the budget and the first user. Add your partner later under
-**Настройки → Участники бюджета**. The dev database is `apps/api/data/budget.db`; delete it to start over.
+**Settings → Budget members**. The dev database is `apps/api/data/budget.db`; delete it to start over.
 
 In VS Code: **Ctrl+Shift+B** starts both apps, **Terminal → Run Task…** lists the rest,
 and **F5 → Full stack** debugs the API with breakpoints and opens the UI in Chrome.
@@ -53,30 +80,27 @@ Open http://localhost:8000 (or `http://<this-pc-ip>:8000` from a phone on the sa
 
 For a Raspberry Pi: `docker buildx build --platform linux/arm64 -f docker/Dockerfile -t budget-app .`
 
-## Run inside Home Assistant (phone access at home)
+## Run inside Home Assistant (optional)
 
-The app can run as a local Home Assistant app (formerly "add-on") and opens from the HA sidebar,
-in a browser or the HA phone app on the home Wi-Fi. It uses HA's ingress, so no extra port is
-opened and nothing becomes reachable from the internet. Everyone still signs in with the
-budget app's own login.
+The app can also run as a local Home Assistant app (formerly "add-on") behind HA's ingress, so it
+opens from the HA sidebar on the home network without opening a port. Everyone still signs in
+with the budget app's own login.
 
-1. Enable the Samba share (or SSH) app in Home Assistant so the `addons` folder is reachable.
-2. On the PC: `pnpm ha:package --to \\homeassistant.local\addons\budget`
+1. Make the HA `addons` folder reachable from the PC (for example with the Samba share app).
+2. Run `pnpm ha:package --to \\homeassistant.local\addons\budget`
    (or run `pnpm ha:package` and copy `dist/ha-app/budget` into the `addons` share yourself).
-3. In HA: Settings → Apps → App store → ⋮ → Check for updates → "Local apps" → **Бюджет** →
-   Install → Start. Turn on "Show in sidebar".
-4. Open **Бюджет** from the sidebar and create the first user, or move your PC data over:
-   on the PC, Settings → Резервные копии → download a backup; in HA, the same page →
-   «Восстановить из файла».
+3. In HA: Settings → Apps → App store → ⋮ → Check for updates → Local apps → the budget app →
+   Install → Start, and turn on "Show in sidebar".
+4. To move existing data: download a backup on the PC (Settings → Backups) and use
+   "Restore from a file" on the same page inside HA.
 
-To update, run step 2 again (the version is a timestamp) and press Update in HA. The image is
-built on the HA machine, so the first install takes a few minutes on a Raspberry Pi.
-Template files: `deploy/home-assistant/` (`config.yaml`, `Dockerfile`, `run.sh`, `DOCS.md`).
+Run step 2 again to update (the version is a timestamp). Template files live in
+`deploy/home-assistant/`.
 
 ## Backups
 
 - The app takes a snapshot of the database once a day (`data/backups/`, kept: 14 daily and
-  12 monthly). Settings → Резервные копии lists them, makes one on demand, downloads them and
+  12 monthly). Settings → Backups lists them, makes one on demand, downloads them and
   restores from a snapshot or an uploaded file (a safety copy is taken before every restore).
 - Inside Home Assistant the app's data is part of HA backups; HA asks the app to make a
   consistent snapshot first (`budget backup --reason ha`).
@@ -89,10 +113,10 @@ Admin commands inside the container: `docker compose exec budget budget --help`
 
 ## Importing statements
 
-- **Swedbank:** internet bank → Konta izraksts → choose period → export **CSV**.
+- **Swedbank:** internet bank → Account statement (Konta izraksts) → choose the period → export **CSV**.
 - **Revolut:** app → account → Statement → **Excel/CSV**.
 
-Upload under **Импорт**. Re-importing an overlapping period is safe: rows already loaded are skipped.
+Upload them under **Import**. Re-importing an overlapping period is safe: rows already loaded are skipped.
 After each import the app pairs transfers between your accounts, links loan payments to debts by
 contract number, applies category rules, and checks the balance against the statement.
 Parsers live in `apps/api/app/importers/`; built-in rules in `apps/api/app/seed.py`.
@@ -104,7 +128,7 @@ Tests use made-up data only.
 
 ## Roadmap
 
-1. **Foundation** — data model, logins for the family, accounts, debts, Russian UI, Docker. ✅
+1. **Foundation** — data model, logins for the family, accounts, debts, Russian and English UI, Docker. ✅
 2. **Imports and crosschecks** — Swedbank CSV and Revolut CSV import, duplicate detection, category rules, and matching transfers between own accounts (Swedbank → Revolut top-ups, Krājrīks round-ups) so they are not counted as spending. ✅
 3. **Debt payoff** — link loan payments from statements (principal and interest) to debts, snowball vs avalanche plans, payoff dates, bank schedule import. ✅
-4. **Savings and phone access** — savings pots ✅, recurring payments ✅, Home Assistant app + backups ✅, savings goals (next).
+4. **Savings and phone access** — savings pots ✅, recurring payments ✅, backups ✅, savings goals (next).
