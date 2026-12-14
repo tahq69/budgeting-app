@@ -111,6 +111,19 @@ Always run `pnpm check` before you consider a change done.
   month's expected dates and matches payments within the cadence tolerance → paid/due/overdue.
   A loan with a bank schedule uses that month's instalment. Overrides (rename, hide) are keyed by
   the group key in `recurring_overrides`.
+- **Cash-flow forecast** (`services/forecast.py`, `GET /api/forecast?days=` 7–120,
+  `components/ForecastCard.tsx` on the Dashboard): balances of the spendable accounts
+  (checking, card, cash; not archived) plus what is expected after each account's last imported
+  row minus the cadence tolerance: active, not hidden recurring payments stepped from their last
+  payment (a loan with a bank schedule uses its instalments), salary from
+  `recurring.detect(direction="in")` (incoming non-transfer rows in the «Зарплата» category or
+  its sub-categories, one group per account, key `in:salary:<account id>`; the payer's name is
+  ignored because banks spell employers differently from month to month),
+  and recurring transfers (to another spendable account they move money, `to_account_id`, and
+  leave the total alone). Dates already past and not covered by a payment are `late` and land
+  on today. Payday = next date of the largest income group after today; `free_cents` = balance +
+  events up to the day before payday (or the month's end without income). Irregular spending is
+  not forecast.
 - **Savings pots**: accounts of type `savings` / `investment` without statements of their own
   (pension 3rd pillar, a child's savings). A transfer rule with `target_account_id` (or a manual
   "transfer to savings" in Operations) adds a **mirror leg** there: a transaction with

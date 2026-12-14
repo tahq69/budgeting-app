@@ -10,6 +10,11 @@ payment is less than two periods old.
 
 For a month, each active payment gets the dates it is expected on (stepping by its period from
 the last payment) and is matched with the actual payments in that month.
+
+`detect(direction="in")` finds regular salary: incoming rows (not transfers between the family's
+own accounts) in the built-in «Зарплата» category or its sub-categories, one group per account
+(key "in:salary:<account id>"). The category, not the payer's name, decides: banks write the
+employer differently from month to month, and the description changes too.
 """
 
 import re
@@ -22,9 +27,12 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Account, AccountType, Debt, Transaction
+from app.models import Account, AccountType, Category, CategoryKind, Debt, Transaction
+
+SALARY_CATEGORY = "Зарплата"  # name_ru of the built-in income category (seed.py)
 
 Cadence = Literal["weekly", "monthly", "quarterly"]
+Direction = Literal["out", "in"]
 # name -> (typical gap in days, allowed deviation in days, months per step or None for days)
 CADENCES: dict[Cadence, tuple[int, int, int | None]] = {
     "weekly": (7, 2, None),
@@ -56,7 +64,7 @@ class Payment:
     """All rows of one group on one day."""
 
     day: date
-    amount_cents: int  # positive: money out
+    amount_cents: int  # positive: money out (money in, for income)
     transaction_ids: list[int]
 
 
@@ -70,11 +78,13 @@ class Recurring:
     amount_varies: bool
     account_id: int
     category_id: int | None
-    kind: Literal["bill", "loan", "savings", "transfer"]
+    kind: Literal["bill", "loan", "savings", "transfer", "income"]
     payments: list[Payment]
     active: bool
     next_due: date | None
     day_of_month: int | None
+    # the account a transfer's other leg is in (None: untracked, or not a transfer)
+    target_account_id: int | None = None
 
 
 def _add_months(day: date, months: int, dom: int) -> date:
@@ -121,7 +131,24 @@ def _name(rows: list[Transaction], key: str, debts: dict[int, str]) -> str:
     return (cleaned or text)[:80]
 
 
-def detect(db: Session, household_id: int, today: date) -> list[Recurring]:
+def salary_category_ids(db: Session, household_id: int) -> set[int]:
+    """The salary category and everything under it."""
+    cats = db.execute(
+        select(Category.id, Category.parent_id, Category.name_ru).where(
+            Category.household_id == household_id, Category.kind == CategoryKind.income
+        )
+    ).all()
+    ids = {i for i, parent, name in cats if parent is None and name == SALARY_CATEGORY}
+    while True:
+        more = {i for i, parent, _ in cats if parent in ids and i not in ids}
+        if not more:
+            return ids
+        ids |= more
+
+
+def detect(
+    db: Session, household_id: int, today: date, direction: Direction = "out"
+) -> list[Recurring]:
     accounts = {
         a.id: a for a in db.scalars(select(Account).where(Account.household_id == household_id))
     }
@@ -129,21 +156,22 @@ def detect(db: Session, household_id: int, today: date) -> list[Recurring]:
         i: n
         for i, n in db.execute(select(Debt.id, Debt.name).where(Debt.household_id == household_id))
     }
-    rows = list(
-        db.scalars(
-            select(Transaction)
-            .where(
-                Transaction.household_id == household_id,
-                Transaction.amount_cents < 0,
-                Transaction.booked_on <= today,
-                (Transaction.hint.is_(None)) | (Transaction.hint != "mirror"),
-            )
-            .order_by(Transaction.booked_on, Transaction.id)
-        )
+    incoming = direction == "in"
+    query = select(Transaction).where(
+        Transaction.household_id == household_id,
+        Transaction.amount_cents > 0 if incoming else Transaction.amount_cents < 0,
+        Transaction.booked_on <= today,
+        (Transaction.hint.is_(None)) | (Transaction.hint != "mirror"),
     )
+    if incoming:
+        query = query.where(
+            Transaction.transfer_id.is_(None),  # own money moving is not income
+            Transaction.category_id.in_(salary_category_ids(db, household_id)),
+        )
+    rows = list(db.scalars(query.order_by(Transaction.booked_on, Transaction.id)))
     other_leg: dict[int, int] = {}
     transfer_ids = {t.transfer_id for t in rows if t.transfer_id}
-    if transfer_ids:
+    if transfer_ids and not incoming:
         for transfer_id, account_id in db.execute(
             select(Transaction.transfer_id, Transaction.account_id).where(
                 Transaction.transfer_id.in_(transfer_ids), Transaction.amount_cents > 0
@@ -155,14 +183,14 @@ def detect(db: Session, household_id: int, today: date) -> list[Recurring]:
     for tx in rows:
         if accounts[tx.account_id].type in POT_TYPES:
             continue  # fees inside a pot are not something to pay
-        groups[payment_key(tx)].append(tx)
+        groups[f"in:salary:{tx.account_id}" if incoming else payment_key(tx)].append(tx)
 
     found: list[Recurring] = []
     for key, txs in groups.items():
         by_day: dict[date, Payment] = {}
         for tx in txs:
             p = by_day.setdefault(tx.booked_on, Payment(tx.booked_on, 0, []))
-            p.amount_cents += -tx.amount_cents
+            p.amount_cents += abs(tx.amount_cents)
             p.transaction_ids.append(tx.id)
         payments = sorted(by_day.values(), key=lambda p: p.day)
         if len(payments) < MIN_PAYMENTS:
@@ -181,10 +209,12 @@ def detect(db: Session, household_id: int, today: date) -> list[Recurring]:
         while next_due and next_due < today - timedelta(days=CADENCES[cadence][1]):
             next_due = step(next_due, cadence, 1, dom)
         last_tx = txs[-1]
-        if key.startswith("loan:"):
+        target = other_leg.get(last_tx.transfer_id) if last_tx.transfer_id else None
+        if incoming:
+            kind = "income"
+        elif key.startswith("loan:"):
             kind = "loan"
         elif last_tx.transfer_id:
-            target = other_leg.get(last_tx.transfer_id)
             kind = "savings" if target and accounts[target].type in POT_TYPES else "transfer"
         else:
             kind = "bill"
@@ -204,6 +234,7 @@ def detect(db: Session, household_id: int, today: date) -> list[Recurring]:
                 active=active,
                 next_due=next_due,
                 day_of_month=dom if cadence != "weekly" else None,
+                target_account_id=target,
             )
         )
     found.sort(key=lambda r: (not r.active, r.day_of_month or 0, r.name.lower()))

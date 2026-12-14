@@ -20,6 +20,7 @@ from app.routers import (
     backups,
     categories,
     debts,
+    forecast,
     imports,
     recurring,
     reports,
@@ -104,6 +105,7 @@ def create_app() -> FastAPI:
         rules,
         reports,
         recurring,
+        forecast,
         backups,
     ):
         app.include_router(module.router)

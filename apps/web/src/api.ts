@@ -332,6 +332,44 @@ export interface RecurringReport {
   remaining_cents: number
 }
 
+export interface ForecastEvent {
+  date: string
+  name: string
+  key: string
+  /** signed, from the point of view of account_id */
+  amount_cents: number
+  account_id: number
+  /** a transfer to another everyday account: the total does not change */
+  to_account_id: number | null
+  kind: 'bill' | 'loan' | 'savings' | 'transfer' | 'income'
+  source: 'recurring' | 'schedule' | 'income'
+  /** expected before today but not in the imported statements yet */
+  late: boolean
+}
+
+export interface ForecastAccount {
+  account_id: number
+  name: string
+  balance_cents: number
+  as_of: string | null
+  lowest_cents: number
+  lowest_on: string
+}
+
+export interface Forecast {
+  today: string
+  end: string
+  balance_cents: number
+  as_of: string | null
+  payday: string | null
+  payday_name: string | null
+  free_until: string
+  free_cents: number
+  accounts: ForecastAccount[]
+  events: ForecastEvent[]
+  daily: { date: string; balance_cents: number }[]
+}
+
 export interface BackupInfo {
   name: string
   created_at: string

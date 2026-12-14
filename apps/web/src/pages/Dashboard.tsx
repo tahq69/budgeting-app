@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { api, type Debt, type PayoffPlan, type RecurringReport, type SavingsPot } from '../api'
+import { ForecastCard } from '../components/ForecastCard'
 import { MonthSummaryCard } from '../components/MonthSummaryCard'
 import { PageHeader } from '../components/PageHeader'
 import { formatMoney, formatMonth, formatShortDate } from '../format'
@@ -49,6 +50,8 @@ export function Dashboard() {
       </div>
 
       <MonthSummaryCard />
+
+      <ForecastCard />
 
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <Card>

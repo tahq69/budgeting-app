@@ -21,6 +21,11 @@ the cheapest; tags (4) need a schema change that the tax report (6) can then bui
 
 ## 1. Cash-flow forecast: "what's left until payday"
 
+> **Status:** implemented on branch `feat/cash-flow-forecast` (Dashboard card, `GET /api/forecast`).
+> Spendable = checking, card and cash accounts; payday = the largest regular income (no manual
+> choice yet); household total with per-account low points. Not done: the discretionary
+> daily-spend estimate.
+
 **Goal.** Answer "how much can we still spend before the next salary?" and warn before an
 account goes below zero.
 

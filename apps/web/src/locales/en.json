@@ -428,5 +428,33 @@
     "uploadTitle": "Restore from a file",
     "uploadHint": "A budget.db file from another computer (e.g. from its data folder) or a backup downloaded here. This is how to move the budget from a PC to the Raspberry Pi.",
     "chooseFile": "Choose file"
+  },
+  "forecast": {
+    "title": "Cash-flow forecast",
+    "untilPayday": "What the accounts will hold until payday on {{date}} ({{name}}) once all regular payments go out.",
+    "untilMonthEnd": "No regular salary found (it needs at least three incoming payments in the «Salary» category): forecast until the end of the month ({{date}}).",
+    "range": "Forecast period",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "free": "Free until payday",
+    "freeHint": "Left after regular payments; groceries and other irregular spending are not included.",
+    "now": "In the accounts now",
+    "asOf": "per statements up to {{date}}",
+    "balance": "Balance",
+    "stale": "The latest statement is from {{date}}: the forecast is more accurate with fresh statements.",
+    "importLink": "Import",
+    "late_one": "{{count}} payment was due already but is not in the statements yet; it is counted today.",
+    "late_other": "{{count}} payments were due already but are not in the statements yet; they are counted today.",
+    "lateBadge": "expected",
+    "short": "{{account}}: the balance drops to {{amount}} on {{date}}.",
+    "empty": "No regular payments or income are expected in this period.",
+    "date": "Date",
+    "what": "What",
+    "account": "Account",
+    "amount": "Amount",
+    "showAll_one": "Show all ({{count}})",
+    "showAll_other": "Show all ({{count}})",
+    "showLess": "Show less",
+    "note": "Counts current accounts, cards and cash. Transfers between them do not change the total; transfers to savings pots reduce it."
   }
 }
