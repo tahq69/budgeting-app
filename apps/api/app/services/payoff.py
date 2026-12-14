@@ -4,8 +4,10 @@ Every month each debt grows by its monthly interest (annual rate / 12) and gets 
 payment. With "snowball" or "avalanche", the household pays the same total every month (the sum
 of all minimums plus the extra amount): what a paid-off debt no longer needs rolls over to the
 next one, and everything left over goes to the target debt. Snowball targets the smallest
-balance first (quick wins), avalanche the highest rate first (least interest). "minimum" is the
-baseline: only the minimums, nothing rolls over.
+balance first (quick wins), avalanche the highest rate first (least interest). "minimum" pays the
+minimums plus the extra on one chosen debt (then on the next by rate), but a paid-off debt's
+minimum does not roll over. "baseline" is the reference everything is compared with: only the
+minimums, no extra, nothing rolls over (for a debt with a bank schedule, that schedule).
 
 The starting balance is the debt's balance on its "as of" date minus the principal paid by linked
 bank payments since then, so the plan follows imported statements.
@@ -25,8 +27,9 @@ from sqlalchemy.orm import Session
 
 from app.models import Debt, DebtScheduleEntry, Transaction
 
-Strategy = Literal["minimum", "snowball", "avalanche"]
-STRATEGIES: tuple[Strategy, ...] = ("minimum", "snowball", "avalanche")
+Strategy = Literal["baseline", "minimum", "snowball", "avalanche"]
+STRATEGIES: tuple[Strategy, ...] = ("baseline", "minimum", "snowball", "avalanche")
+ROLL_OVER = ("snowball", "avalanche")  # a paid-off debt's minimum moves on to the next one
 MAX_MONTHS = 600  # 50 years: anything longer is reported as "never"
 
 
@@ -128,10 +131,28 @@ def _target_order(strategy: Strategy, debts: list[PlanDebt], balance: dict[int, 
     return sorted(open_ids, key=key)
 
 
+def default_extra_debt(debts: list[PlanDebt], chosen: int | None) -> int | None:
+    """The debt "minimum" puts the extra on: the chosen one if it is open, else the highest rate."""
+    if any(d.id == chosen for d in debts):
+        return chosen
+    order = _target_order("avalanche", debts, {d.id: d.balance_cents for d in debts})
+    return order[0] if order else None
+
+
 def simulate(
-    debts: list[PlanDebt], strategy: Strategy, extra_cents: int, start: date
+    debts: list[PlanDebt],
+    strategy: Strategy,
+    extra_cents: int,
+    start: date,
+    first_debt_id: int | None = None,
 ) -> StrategyResult:
-    """Simulate from the month after `start`; month 1 is the first payment."""
+    """Simulate from the month after `start`; month 1 is the first payment.
+
+    `first_debt_id` is where "minimum" puts the extra first (default: the highest rate).
+    """
+    if strategy == "baseline":
+        extra_cents = 0
+    first = default_extra_debt(debts, first_debt_id)
     balance = {d.id: d.balance_cents for d in debts}
     interest = {d.id: 0 for d in debts}
     payoff: dict[int, int] = {}
@@ -169,9 +190,16 @@ def simulate(
             pay = min(due.get(d.id, 0), balance[d.id])
             balance[d.id] -= pay
             paid_now += pay
-        if strategy != "minimum":
-            left = budget - paid_now
-            for debt_id in _target_order(strategy, debts, balance):
+        if strategy in ROLL_OVER:
+            left, order = budget - paid_now, _target_order(strategy, debts, balance)
+        else:  # only the extra, on the chosen debt first
+            order = _target_order("avalanche", debts, balance)
+            if first in order:
+                order.remove(first)
+                order.insert(0, first)
+            left = extra_cents
+        if left > 0:
+            for debt_id in order:
                 if left <= 0:
                     break
                 pay = min(left, balance[debt_id])
@@ -185,7 +213,7 @@ def simulate(
         totals.append(sum(balance.values()))
         payments.append(paid_now)
         month_interest.append(charged)
-        if strategy == "minimum" and paid_now == 0:
+        if strategy not in ROLL_OVER and paid_now == 0:
             break  # nothing is being paid: it will never end
 
     done = not any(balance.values())

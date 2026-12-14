@@ -78,11 +78,14 @@ class Household(Base):
     # Which set of built-in categories/rules this household has received (see seed.py), so
     # defaults a user deleted are not re-created.
     defaults_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # Debt payoff plan: money on top of the minimum payments, and which debt gets it first.
+    # Debt payoff plan: money on top of the minimum payments, and which debt gets it first
+    # ("minimum" = minimums plus the extra on one debt, nothing rolls over).
     payoff_extra_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     payoff_strategy: Mapped[str] = mapped_column(
         String(20), default="avalanche", server_default="avalanche"
     )
+    # Debt that "minimum" puts the extra on; None or a closed/deleted debt = the highest rate.
+    payoff_extra_debt_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     users: Mapped[list["User"]] = relationship(back_populates="household")

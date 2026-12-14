@@ -91,7 +91,8 @@ export interface ScheduleImportResult {
 export type PayoffStrategy = 'minimum' | 'snowball' | 'avalanche'
 
 export interface PayoffStrategyResult {
-  strategy: PayoffStrategy
+  /** baseline: minimum payments only, no extra (for a debt with a bank schedule: that schedule) */
+  strategy: 'baseline' | PayoffStrategy
   months: number | null
   debt_free_month: string | null
   total_interest_cents: number
@@ -104,7 +105,9 @@ export interface PayoffStrategyResult {
 
 export interface PayoffPlan {
   extra_cents: number
-  strategy: 'snowball' | 'avalanche'
+  /** the debt "minimum" puts the extra on (the server's default when none was chosen) */
+  extra_debt_id: number | null
+  strategy: PayoffStrategy
   start_month: string
   monthly_payment_cents: number
   debts: { id: number; name: string; balance_cents: number; annual_rate_pct: number; minimum_payment_cents: number }[]

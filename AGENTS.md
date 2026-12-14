@@ -90,11 +90,15 @@ Always run `pnpm check` before you consider a change done.
   linked `loan_principal` rows booked after that date; also `DebtOut.estimated_balance_cents`).
   Interest = rate/12 of the balance; every debt gets its minimum; snowball/avalanche keep paying
   the same total (minimums + `households.payoff_extra_cents`), so freed minimums roll over to the
-  target (smallest balance / highest rate first, re-ranked monthly). "minimum" is the baseline
-  without extra or roll-over. Over 600 months = "never" (`months: null`). `?extra_cents=`
-  previews without saving; PUT saves extra + strategy (`households.payoff_strategy`).
-  Each strategy also returns monthly `payments` and `interest`; the UI sums them per year to
-  compare the chosen plan with minimum-only (the bank schedule) in a chart and table.
+  target (smallest balance / highest rate first, re-ranked monthly). "minimum" pays the minimums
+  plus the extra on one debt (`households.payoff_extra_debt_id`, default the highest rate; then
+  the next by rate) without roll-over. "baseline" (not selectable) is minimums only, no extra:
+  every comparison ("saves", "N earlier", the dashed line) is against it. Over 600 months =
+  "never" (`months: null`). `?extra_cents=` / `?extra_debt_id=` preview without saving; PUT saves
+  extra + strategy + `extra_debt_id` (`households.payoff_*`); the response's `extra_debt_id` is
+  the debt actually used.
+  Each plan also returns monthly `payments` and `interest`; the UI sums them per year to
+  compare the chosen plan with the baseline (the bank schedule) in a chart and table.
 - **Repayment schedules** (`debt_schedule`, `importers/loan_schedule.py`, `POST/GET/DELETE
   /api/debts/{id}/schedule` with `{text, columns?}`, `POST /api/debts/{id}/schedule/preview`,
   `components/DebtScheduleDialog.tsx` + `ScheduleColumnsStep.tsx`): the lender's plan (loan or

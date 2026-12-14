@@ -126,11 +126,13 @@
       "extraHint": "On top of all minimum payments",
       "strategy": "Strategy",
       "strategies": {
-        "minimum": "Minimum payments only",
+        "baseline": "Minimum payments only",
+        "minimum": "Minimums + extra on one debt",
         "snowball": "Snowball",
         "avalanche": "Avalanche"
       },
       "hints": {
+        "minimum": "Every debt gets its minimum and the extra goes to the debt you choose (then to the next one). A paid-off debt's payment is not passed on.",
         "snowball": "Smallest debt first: quicker wins.",
         "avalanche": "Highest interest rate first: the least interest overall."
       },
@@ -155,7 +157,15 @@
       "paidYear": "Payments",
       "minInterest": "Interest with minimum payments",
       "interestSaved": "Interest saved",
-      "yearsHint": "How much goes to principal and to interest each year, and how much interest the chosen plan saves compared with minimum payments only (for a debt with a bank schedule that is the bank's schedule)."
+      "yearsHint": "How much goes to principal and to interest each year, and how much interest the chosen plan saves compared with minimum payments only (for a debt with a bank schedule that is the bank's schedule).",
+      "yearsMinHint": "How much goes to principal and to interest each year with minimum payments only (for a debt with a bank schedule that is the bank's schedule). Add an extra amount to compare.",
+      "target": "Extra goes to",
+      "targetHint": "Once this debt is paid off, the extra goes to the debt with the highest rate.",
+      "years_one": "{{count}} yr",
+      "years_other": "{{count}} yr",
+      "monthsShort_one": "{{count}} mo",
+      "monthsShort_other": "{{count}} mo",
+      "earlier": "{{time}} earlier"
     },
     "estimatedHint": "On {{date}}: {{amount}}, {{paid}} paid since",
     "schedule": {

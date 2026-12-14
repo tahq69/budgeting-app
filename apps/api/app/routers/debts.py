@@ -55,14 +55,15 @@ def list_debts(user: CurrentUser, db: DbSession) -> list[DebtOut]:
     return [_out(db, d) for d in debts]
 
 
-def _plan(db: Session, household: Household, extra_cents: int, today: date) -> PayoffPlan:
+def _plan(
+    db: Session, household: Household, extra_cents: int, extra_debt_id: int | None, today: date
+) -> PayoffPlan:
     debts = payoff.plan_debts(db, household.id)
-    results = [
-        payoff.simulate(debts, s, extra_cents if s != "minimum" else 0, today)
-        for s in payoff.STRATEGIES
-    ]
+    target = payoff.default_extra_debt(debts, extra_debt_id)
+    results = [payoff.simulate(debts, s, extra_cents, today, target) for s in payoff.STRATEGIES]
     return PayoffPlan(
         extra_cents=extra_cents,
+        extra_debt_id=target,
         strategy=household.payoff_strategy,
         start_month=payoff.month_after(today),
         monthly_payment_cents=sum(d.minimum_payment_cents for d in debts) + extra_cents,
@@ -76,20 +77,25 @@ def get_plan(
     user: CurrentUser,
     db: DbSession,
     extra_cents: int | None = Query(None, ge=0, le=100_000_000),
+    extra_debt_id: int | None = Query(None),
 ) -> PayoffPlan:
-    """The saved plan; `extra_cents` previews another extra amount without saving it."""
+    """The saved plan; `extra_cents` / `extra_debt_id` preview other values without saving."""
     household = db.get(Household, user.household_id)
     extra = household.payoff_extra_cents if extra_cents is None else extra_cents
-    return _plan(db, household, extra, date.today())
+    target = household.payoff_extra_debt_id if extra_debt_id is None else extra_debt_id
+    return _plan(db, household, extra, target, date.today())
 
 
 @router.put("/plan", response_model=PayoffPlan)
 def save_plan(body: PayoffSettings, user: CurrentUser, db: DbSession) -> PayoffPlan:
     household = db.get(Household, user.household_id)
+    if body.extra_debt_id is not None:
+        _get(db, user, body.extra_debt_id)  # 404 for another household's debt
     household.payoff_extra_cents = body.extra_cents
     household.payoff_strategy = body.strategy
+    household.payoff_extra_debt_id = body.extra_debt_id
     db.commit()
-    return _plan(db, household, body.extra_cents, date.today())
+    return _plan(db, household, body.extra_cents, body.extra_debt_id, date.today())
 
 
 @router.post("", response_model=DebtOut, status_code=status.HTTP_201_CREATED)

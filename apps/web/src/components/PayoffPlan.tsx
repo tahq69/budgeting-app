@@ -10,18 +10,27 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
-import { api, type PayoffPlan as Plan, type PayoffStrategy, type PayoffStrategyResult } from '../api'
+import { api, type PayoffPlan as Plan, type PayoffStrategyResult } from '../api'
 import { formatMoney, formatMoneyCompact, formatMonth, formatMonthShort } from '../format'
 import { TooltipBox, TooltipRow } from './ChartTooltip'
 import { ErrorAlert } from './ErrorAlert'
 import { MoneyInput } from './MoneyInput'
 
-const STRATEGIES: PayoffStrategy[] = ['minimum', 'snowball', 'avalanche']
-/** Fixed categorical colours per strategy, so a line keeps its colour whatever is chosen. */
-const COLOR: Record<PayoffStrategy, string> = {
-  minimum: 'var(--series-2)',
+type PlanLine = PayoffStrategyResult['strategy']
+/** Every simulated plan: the baseline (minimums only, no extra) and the three strategies. */
+const LINES: PlanLine[] = ['baseline', 'minimum', 'snowball', 'avalanche']
+/** Fixed categorical colours per plan, so a line keeps its colour whatever is chosen. */
+const COLOR: Record<PlanLine, string> = {
+  baseline: 'var(--series-2)',
+  minimum: 'var(--series-4)',
   snowball: 'var(--series-1)',
   avalanche: 'var(--series-3)',
+}
+
+/** Months from one "YYYY-MM" to a later one. */
+function monthsBetween(from: string, to: string): number {
+  const index = (ym: string) => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7))
+  return index(to) - index(from)
 }
 
 interface YearRow {
@@ -60,7 +69,9 @@ export function PayoffPlan() {
   const saved = useQuery({ queryKey: ['debts', 'plan'], queryFn: () => api.get<Plan>('/debts/plan') })
   if (!saved.data) return <ErrorAlert error={saved.error} />
   if (saved.data.debts.length === 0) return null
-  return <PlanEditor key={`${saved.data.extra_cents}-${saved.data.strategy}`} saved={saved.data} />
+  return (
+    <PlanEditor key={`${saved.data.extra_cents}-${saved.data.strategy}-${saved.data.extra_debt_id}`} saved={saved.data} />
+  )
 }
 
 function PlanEditor({ saved }: { saved: Plan }) {
@@ -68,6 +79,7 @@ function PlanEditor({ saved }: { saved: Plan }) {
   const qc = useQueryClient()
   const [extra, setExtra] = useState<number | null>(saved.extra_cents)
   const [strategy, setStrategy] = useState(saved.strategy)
+  const [target, setTarget] = useState(saved.extra_debt_id)
   const [previewExtra, setPreviewExtra] = useState(saved.extra_cents)
   useEffect(() => {
     if (extra === null || extra < 0) return
@@ -75,27 +87,42 @@ function PlanEditor({ saved }: { saved: Plan }) {
     return () => clearTimeout(timer)
   }, [extra])
 
+  const unchanged = previewExtra === saved.extra_cents && target === saved.extra_debt_id
   const preview = useQuery({
-    queryKey: ['debts', 'plan', previewExtra],
-    queryFn: () => api.get<Plan>(`/debts/plan?extra_cents=${previewExtra}`),
+    queryKey: ['debts', 'plan', previewExtra, target],
+    queryFn: () => api.get<Plan>(`/debts/plan?extra_cents=${previewExtra}${target ? `&extra_debt_id=${target}` : ''}`),
     placeholderData: keepPreviousData,
-    enabled: previewExtra !== saved.extra_cents,
+    enabled: !unchanged,
   })
-  const plan = previewExtra === saved.extra_cents ? saved : (preview.data ?? saved)
+  const plan = unchanged ? saved : (preview.data ?? saved)
   const save = useMutation({
-    mutationFn: () => api.put<Plan>('/debts/plan', { extra_cents: extra ?? 0, strategy }),
+    mutationFn: () => api.put<Plan>('/debts/plan', { extra_cents: extra ?? 0, strategy, extra_debt_id: target }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['debts'] }),
   })
-  const dirty = (extra ?? 0) !== saved.extra_cents || strategy !== saved.strategy
+  const dirty = (extra ?? 0) !== saved.extra_cents || strategy !== saved.strategy || target !== saved.extra_debt_id
 
-  const result = (s: PayoffStrategy) => plan.strategies.find((r) => r.strategy === s)!
+  const result = (s: PlanLine) => plan.strategies.find((r) => r.strategy === s)!
   const chosen = result(strategy)
-  const minimum = result('minimum')
-  const label = (s: PayoffStrategy) => t(`debts.plan.strategies.${s}`)
+  const baseline = result('baseline')
+  const label = (s: PlanLine) => t(`debts.plan.strategies.${s}`)
   const doneText = (r: PayoffStrategyResult) => (r.debt_free_month ? formatMonth(r.debt_free_month) : t('debts.plan.never'))
   const minimums = plan.monthly_payment_cents - plan.extra_cents
+  /** The chosen plan is the baseline itself: minimums with no extra. */
+  const same = strategy === 'minimum' && plan.extra_cents === 0
+  /** "8 yr 4 mo earlier" when `done` is before `base` (both "YYYY-MM"), else undefined. */
+  const earlier = (done: string | null, base: string | null) => {
+    const months = done && base ? monthsBetween(done, base) : 0
+    if (months <= 0) return undefined
+    const parts = [
+      months >= 12 ? t('debts.plan.years', { count: Math.floor(months / 12) }) : '',
+      months % 12 ? t('debts.plan.monthsShort', { count: months % 12 }) : '',
+    ]
+    return t('debts.plan.earlier', { time: parts.filter(Boolean).join(' ') })
+  }
+  const baseOutcome = Object.fromEntries(baseline.debts.map((o) => [o.debt_id, o.payoff_month]))
+  const fasterAll = earlier(chosen.debt_free_month, baseline.debt_free_month)
 
-  const config = Object.fromEntries(STRATEGIES.map((s) => [s, { label: label(s), color: COLOR[s] }])) satisfies ChartConfig
+  const config = Object.fromEntries(LINES.map((s) => [s, { label: label(s), color: COLOR[s] }])) satisfies ChartConfig
   const length = Math.max(...plan.strategies.map((r) => r.balances.length))
   const total = plan.debts.reduce((s, d) => s + d.balance_cents, 0)
   const data = Array.from({ length: length + 1 }, (_, i) => ({
@@ -105,7 +132,7 @@ function PlanEditor({ saved }: { saved: Plan }) {
     ),
   }))
   const names = Object.fromEntries(plan.debts.map((d) => [d.id, d.name]))
-  const years = byYear(plan.start_month, minimum, chosen)
+  const years = byYear(plan.start_month, baseline, chosen)
   const yearConfig = {
     principal: { label: t('debts.schedule.principal'), color: 'var(--series-1)' },
     interest: { label: t('debts.schedule.interest'), color: 'var(--series-2)' },
@@ -121,7 +148,7 @@ function PlanEditor({ saved }: { saved: Plan }) {
       </CardHeader>
       <CardContent className="space-y-6">
         <ErrorAlert error={preview.error ?? save.error} />
-        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,14rem)_minmax(0,16rem)_auto]">
+        <div className="flex flex-wrap items-start gap-4 [&>[data-slot=field]]:w-full sm:[&>[data-slot=field]]:w-60">
           <Field>
             <FieldLabel htmlFor="plan-extra">{t('debts.plan.extra')}</FieldLabel>
             <MoneyInput id="plan-extra" value={extra} onChange={setExtra} />
@@ -131,11 +158,24 @@ function PlanEditor({ saved }: { saved: Plan }) {
             <FieldLabel htmlFor="plan-strategy">{t('debts.plan.strategy')}</FieldLabel>
             <NativeSelect id="plan-strategy" className="w-full" value={strategy}
               onChange={(e) => setStrategy(e.target.value as Plan['strategy'])}>
+              <NativeSelectOption value="minimum">{label('minimum')}</NativeSelectOption>
               <NativeSelectOption value="avalanche">{label('avalanche')}</NativeSelectOption>
               <NativeSelectOption value="snowball">{label('snowball')}</NativeSelectOption>
             </NativeSelect>
             <FieldDescription>{t(`debts.plan.hints.${strategy}`)}</FieldDescription>
           </Field>
+          {strategy === 'minimum' && plan.debts.length > 1 && (
+            <Field>
+              <FieldLabel htmlFor="plan-target">{t('debts.plan.target')}</FieldLabel>
+              <NativeSelect id="plan-target" className="w-full" value={target ?? plan.extra_debt_id ?? ''}
+                onChange={(e) => setTarget(Number(e.target.value))}>
+                {plan.debts.map((d) => (
+                  <NativeSelectOption key={d.id} value={d.id}>{d.name}</NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <FieldDescription>{t('debts.plan.targetHint')}</FieldDescription>
+            </Field>
+          )}
           <Button className="justify-self-start sm:mt-[1.6rem]" disabled={!dirty || extra === null || save.isPending} onClick={() => save.mutate()}>
             {t('debts.plan.save')}
           </Button>
@@ -143,10 +183,12 @@ function PlanEditor({ saved }: { saved: Plan }) {
 
         <div className="grid gap-4 sm:grid-cols-3">
           <Stat label={t('debts.plan.debtFree')} value={doneText(chosen)}
-            hint={chosen.months ? t('debts.plan.months', { count: chosen.months }) : undefined} />
+            hint={chosen.months
+              ? [t('debts.plan.months', { count: chosen.months }), fasterAll].filter(Boolean).join(', ')
+              : undefined} />
           <Stat label={t('debts.plan.interest')} value={formatMoney(chosen.total_interest_cents)}
-            hint={minimum.months && chosen.total_interest_cents < minimum.total_interest_cents
-              ? t('debts.plan.saves', { amount: formatMoney(minimum.total_interest_cents - chosen.total_interest_cents) })
+            hint={baseline.months && chosen.total_interest_cents < baseline.total_interest_cents
+              ? t('debts.plan.saves', { amount: formatMoney(baseline.total_interest_cents - chosen.total_interest_cents) })
               : undefined} />
           <Stat label={t('debts.plan.monthly')} value={formatMoney(plan.monthly_payment_cents)}
             hint={t('debts.plan.monthlyHint', { minimum: formatMoney(minimums), extra: formatMoney(plan.extra_cents) })} />
@@ -167,17 +209,17 @@ function PlanEditor({ saved }: { saved: Plan }) {
                   return (
                     <TooltipBox title={formatMonth(String(month))}>
                       {payload.filter((p) => p.value !== null).map((p) => (
-                        <TooltipRow key={String(p.dataKey)} color={COLOR[p.dataKey as PayoffStrategy]}
-                          name={label(p.dataKey as PayoffStrategy)} value={formatMoney(Number(p.value) * 100)} />
+                        <TooltipRow key={String(p.dataKey)} color={COLOR[p.dataKey as PlanLine]}
+                          name={label(p.dataKey as PlanLine)} value={formatMoney(Number(p.value) * 100)} />
                       ))}
                     </TooltipBox>
                   )
                 }}
               />
               <ChartLegend content={<ChartLegendContent />} />
-              {STRATEGIES.map((s) => (
+              {LINES.map((s) => (
                 <Line key={s} dataKey={s} type="monotone" stroke={COLOR[s]} dot={false} connectNulls={false}
-                  strokeWidth={2} strokeDasharray={s === 'minimum' ? '4 4' : undefined}
+                  strokeWidth={2} strokeDasharray={s === 'baseline' ? '4 4' : undefined}
                   activeDot={{ r: 4, stroke: 'var(--card)', strokeWidth: 2 }} />
               ))}
             </LineChart>
@@ -200,8 +242,8 @@ function PlanEditor({ saved }: { saved: Plan }) {
                     <TooltipBox title={String(year)}>
                       <TooltipRow color="var(--color-principal)" name={yearConfig.principal.label} value={formatMoney(y.paid - y.interest)} />
                       <TooltipRow color="var(--color-interest)" name={yearConfig.interest.label} value={formatMoney(y.interest)} />
-                      <TooltipRow name={t('debts.plan.minInterest')} value={formatMoney(y.minInterest)} />
-                      {y.minInterest > y.interest && (
+                      {!same && <TooltipRow name={t('debts.plan.minInterest')} value={formatMoney(y.minInterest)} />}
+                      {!same && y.minInterest > y.interest && (
                         <TooltipRow name={t('debts.plan.interestSaved')} value={formatMoney(y.minInterest - y.interest)} />
                       )}
                     </TooltipBox>
@@ -219,15 +261,15 @@ function PlanEditor({ saved }: { saved: Plan }) {
               <TableHeader className="bg-background sticky top-0">
                 <TableRow>
                   <TableHead rowSpan={2}>{t('debts.plan.year')}</TableHead>
-                  <TableHead colSpan={2} className="text-center">{label('minimum')}</TableHead>
-                  <TableHead colSpan={2} className="text-center">{label(strategy)}</TableHead>
-                  <TableHead rowSpan={2} className="text-right">{t('debts.plan.interestSaved')}</TableHead>
+                  <TableHead colSpan={2} className="text-center">{label('baseline')}</TableHead>
+                  {!same && <TableHead colSpan={2} className="text-center">{label(strategy)}</TableHead>}
+                  {!same && <TableHead rowSpan={2} className="text-right">{t('debts.plan.interestSaved')}</TableHead>}
                 </TableRow>
                 <TableRow>
                   <TableHead className="text-right">{t('debts.plan.paidYear')}</TableHead>
                   <TableHead className="text-right">{t('debts.schedule.interest')}</TableHead>
-                  <TableHead className="text-right">{t('debts.plan.paidYear')}</TableHead>
-                  <TableHead className="text-right">{t('debts.schedule.interest')}</TableHead>
+                  {!same && <TableHead className="text-right">{t('debts.plan.paidYear')}</TableHead>}
+                  {!same && <TableHead className="text-right">{t('debts.schedule.interest')}</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -236,27 +278,35 @@ function PlanEditor({ saved }: { saved: Plan }) {
                     <TableCell>{y.year}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatMoney(y.minPaid)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatMoney(y.minInterest)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{y.paid ? formatMoney(y.paid) : '—'}</TableCell>
-                    <TableCell className="text-right tabular-nums">{y.paid ? formatMoney(y.interest) : '—'}</TableCell>
-                    <TableCell className="text-positive text-right tabular-nums">
-                      {y.minInterest > y.interest ? formatMoney(y.minInterest - y.interest) : ''}
-                    </TableCell>
+                    {!same && (
+                      <>
+                        <TableCell className="text-right tabular-nums">{y.paid ? formatMoney(y.paid) : '—'}</TableCell>
+                        <TableCell className="text-right tabular-nums">{y.paid ? formatMoney(y.interest) : '—'}</TableCell>
+                        <TableCell className="text-positive text-right tabular-nums">
+                          {y.minInterest > y.interest ? formatMoney(y.minInterest - y.interest) : ''}
+                        </TableCell>
+                      </>
+                    )}
                   </TableRow>
                 ))}
                 <TableRow className="bg-muted/50 font-medium">
                   <TableCell>{t('dashboard.total')}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatMoney(sum('minPaid'))}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatMoney(sum('minInterest'))}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatMoney(sum('paid'))}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatMoney(sum('interest'))}</TableCell>
-                  <TableCell className="text-positive text-right tabular-nums">
-                    {sum('minInterest') > sum('interest') ? formatMoney(sum('minInterest') - sum('interest')) : ''}
-                  </TableCell>
+                  {!same && (
+                    <>
+                      <TableCell className="text-right tabular-nums">{formatMoney(sum('paid'))}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatMoney(sum('interest'))}</TableCell>
+                      <TableCell className="text-positive text-right tabular-nums">
+                        {sum('minInterest') > sum('interest') ? formatMoney(sum('minInterest') - sum('interest')) : ''}
+                      </TableCell>
+                    </>
+                  )}
                 </TableRow>
               </TableBody>
             </Table>
           </div>
-          <p className="text-muted-foreground text-xs">{t('debts.plan.yearsHint')}</p>
+          <p className="text-muted-foreground text-xs">{t(same ? 'debts.plan.yearsMinHint' : 'debts.plan.yearsHint')}</p>
         </div>
 
         <div className="grid gap-6 2xl:grid-cols-2">
@@ -271,7 +321,7 @@ function PlanEditor({ saved }: { saved: Plan }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {STRATEGIES.map((s) => {
+                {LINES.map((s) => {
                   const r = result(s)
                   return (
                     <TableRow key={s} className={cn(s === strategy && 'bg-muted/50 font-medium')}>
@@ -302,14 +352,20 @@ function PlanEditor({ saved }: { saved: Plan }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {chosen.debts.map((o) => (
-                  <TableRow key={o.debt_id}>
-                    <TableCell className="text-muted-foreground tabular-nums">{o.order}</TableCell>
-                    <TableCell>{names[o.debt_id]}</TableCell>
-                    <TableCell>{o.payoff_month ? formatMonth(o.payoff_month) : t('debts.plan.never')}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatMoney(o.interest_cents)}</TableCell>
-                  </TableRow>
-                ))}
+                {chosen.debts.map((o) => {
+                  const faster = earlier(o.payoff_month, baseOutcome[o.debt_id] ?? null)
+                  return (
+                    <TableRow key={o.debt_id}>
+                      <TableCell className="text-muted-foreground tabular-nums">{o.order}</TableCell>
+                      <TableCell>{names[o.debt_id]}</TableCell>
+                      <TableCell>
+                        {o.payoff_month ? formatMonth(o.payoff_month) : t('debts.plan.never')}
+                        {faster && <div className="text-positive text-xs">{faster}</div>}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{formatMoney(o.interest_cents)}</TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
           </div>

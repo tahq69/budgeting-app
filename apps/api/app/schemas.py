@@ -221,7 +221,9 @@ PayoffStrategy = Literal["minimum", "snowball", "avalanche"]
 
 class PayoffSettings(BaseModel):
     extra_cents: int = Field(default=0, ge=0, le=100_000_000)
-    strategy: Literal["snowball", "avalanche"] = "avalanche"
+    strategy: PayoffStrategy = "avalanche"
+    # where "minimum" puts the extra; None = the highest rate (the response gives the one used)
+    extra_debt_id: int | None = None
 
 
 class PayoffDebt(BaseModel):
@@ -240,7 +242,7 @@ class PayoffDebtOutcome(BaseModel):
 
 
 class PayoffStrategyResult(BaseModel):
-    strategy: PayoffStrategy
+    strategy: Literal["baseline"] | PayoffStrategy  # baseline: minimums only, no extra
     months: int | None
     debt_free_month: str | None
     total_interest_cents: int
