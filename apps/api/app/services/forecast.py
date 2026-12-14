@@ -129,7 +129,7 @@ def _events(
         ).all()
     if schedule:
         planned = [
-            (e.due_on, e.principal_cents + e.interest_cents, "schedule")
+            (e.due_on, e.principal_cents + e.interest_cents + e.fee_cents, "schedule")
             for e in schedule
             if not _covered(r, e.due_on)
         ]

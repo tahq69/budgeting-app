@@ -168,8 +168,36 @@ class DebtOut(ORM, DebtBase):
     schedule_end: date | None = None
 
 
+class ScheduleColumns(BaseModel):
+    """Which cell (0-based, after the date) holds what; null = not in the schedule."""
+
+    balance: int | None = Field(default=None, ge=0, le=50)
+    principal: int | None = Field(default=None, ge=0, le=50)
+    interest: int | None = Field(default=None, ge=0, le=50)
+    total: int | None = Field(default=None, ge=0, le=50)
+    fees: list[int] = Field(default_factory=list, max_length=50)
+
+
 class ScheduleImport(BaseModel):
     text: str = Field(min_length=1, max_length=1_000_000)
+    # Omitted: the server's guess (what the preview suggests).
+    columns: ScheduleColumns | None = None
+
+
+class SchedulePreviewIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1_000_000)
+
+
+class SchedulePreviewRow(BaseModel):
+    line: int
+    due_on: date
+    cells: list[str]
+
+
+class SchedulePreview(BaseModel):
+    width: int  # cells per row (the widest row)
+    rows: list[SchedulePreviewRow]
+    guess: ScheduleColumns
 
 
 class ScheduleEntryOut(ORM):
@@ -177,6 +205,7 @@ class ScheduleEntryOut(ORM):
     opening_balance_cents: int
     principal_cents: int
     interest_cents: int
+    fee_cents: int
 
 
 class ScheduleImportResult(BaseModel):

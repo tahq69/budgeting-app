@@ -162,7 +162,7 @@
       "title": "Repayment schedule: {{name}}",
       "description": "Paste the repayment schedule from your internet bank. The balance, rate and monthly payment are taken from it, and the payoff plan follows it.",
       "paste": "Schedule from the bank",
-      "pasteHint": "Copy the whole schedule table (date, opening balance, principal, interest, total) or choose a saved .txt file.",
+      "pasteHint": "Copy the whole schedule table (the header may come along) or choose a saved .txt file. On the next step you say which column holds what.",
       "chooseFile": "Choose file",
       "import": "Import schedule",
       "imported_one": "Imported {{count}} payment: balance {{balance}}, last payment {{end}}",
@@ -180,7 +180,30 @@
       "button": "Repayment schedule",
       "until": "Bank schedule, last payment {{end}}",
       "chartTitle": "Payments by year",
-      "chartHint": "Principal and interest for each year of the bank schedule. Hover a bar for the amounts and the interest share."
+      "chartHint": "Principal and interest for each year of the bank schedule. Hover a bar for the amounts and the interest share.",
+      "next": "Next",
+      "back": "Back",
+      "columnsHint": "Above each column, choose what it holds. The app filled in its guess: check it. Rows without a payment (such as the contract date) are skipped.",
+      "columnLabel": "Column {{number}}",
+      "roles": {
+        "ignore": "Ignore",
+        "balance": "Balance before payment",
+        "principal": "Principal",
+        "interest": "Interest",
+        "fee": "Fee / VAT",
+        "total": "Total payment"
+      },
+      "fees": "Fees and VAT",
+      "rowSkipped": "No payment in this row: it is skipped",
+      "rowMismatch": "The columns do not add up to the total payment",
+      "needsPrincipal": "Choose the Principal or the Total payment column.",
+      "mismatches_one": "In {{count}} row principal, interest and fees do not add up to the total payment: check the columns.",
+      "mismatches_other": "In {{count}} rows principal, interest and fees do not add up to the total payment: check the columns.",
+      "unreadable_one": "{{count}} row has something other than an amount in a chosen column.",
+      "unreadable_other": "{{count}} rows have something other than an amount in a chosen column.",
+      "rowsToImport": "Payments",
+      "rowsPeriod_one": "{{count}}: {{from}} – {{to}}",
+      "rowsPeriod_other": "{{count}}: {{from}} – {{to}}"
     }
   },
   "settings": {

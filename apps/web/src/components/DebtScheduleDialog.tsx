@@ -10,11 +10,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
-import { api, type Debt, type ScheduleEntry, type ScheduleImportResult } from '../api'
+import { api, type Debt, type ScheduleColumns, type ScheduleEntry, type ScheduleImportResult, type SchedulePreview } from '../api'
 import { formatDate, formatMoney, formatMoneyCompact, formatMonth } from '../format'
 import { TooltipBox, TooltipRow } from './ChartTooltip'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ErrorAlert } from './ErrorAlert'
+import { ScheduleColumnsStep } from './ScheduleColumnsStep'
 
 /** View a debt's repayment schedule from the bank, or paste / upload a new one. */
 export function DebtScheduleDialog({ debt, onClose }: { debt: Debt; onClose: () => void }) {
@@ -22,7 +23,7 @@ export function DebtScheduleDialog({ debt, onClose }: { debt: Debt; onClose: () 
   const [replacing, setReplacing] = useState(debt.schedule_rows === 0)
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[95vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[95vh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{t('debts.schedule.title', { name: debt.name })}</DialogTitle>
           <DialogDescription>{t('debts.schedule.description')}</DialogDescription>
@@ -41,13 +42,20 @@ function invalidate(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: ['debts'] })
 }
 
+/** Paste or upload the schedule, then say which column is what (pre-filled with a guess). */
 function ScheduleImport({ debt, onDone, onCancel }: { debt: Debt; onDone: () => void; onCancel: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [text, setText] = useState('')
+  const [table, setTable] = useState<SchedulePreview | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const preview = useMutation({
+    mutationFn: () => api.post<SchedulePreview>(`/debts/${debt.id}/schedule/preview`, { text }),
+    onSuccess: setTable,
+  })
   const upload = useMutation({
-    mutationFn: () => api.post<ScheduleImportResult>(`/debts/${debt.id}/schedule`, { text }),
+    mutationFn: (columns: ScheduleColumns) =>
+      api.post<ScheduleImportResult>(`/debts/${debt.id}/schedule`, { text, columns }),
     onSuccess: (r) => {
       invalidate(qc)
       toast.success(t('debts.schedule.imported', {
@@ -58,9 +66,18 @@ function ScheduleImport({ debt, onDone, onCancel }: { debt: Debt; onDone: () => 
       onDone()
     },
   })
+  if (table) {
+    return (
+      <div className="min-w-0 space-y-4">
+        <ErrorAlert error={upload.error} />
+        <ScheduleColumnsStep preview={table} pending={upload.isPending}
+          onBack={() => { setTable(null); upload.reset() }} onImport={(columns) => upload.mutate(columns)} />
+      </div>
+    )
+  }
   return (
-    <form onSubmit={(e) => { e.preventDefault(); upload.mutate() }} className="min-w-0 space-y-4">
-      <ErrorAlert error={upload.error} />
+    <form onSubmit={(e) => { e.preventDefault(); preview.mutate() }} className="min-w-0 space-y-4">
+      <ErrorAlert error={preview.error} />
       <Field>
         <FieldLabel htmlFor="schedule-text">{t('debts.schedule.paste')}</FieldLabel>
         <Textarea id="schedule-text" required rows={8} className="max-h-72 font-mono text-xs" value={text}
@@ -75,7 +92,7 @@ function ScheduleImport({ debt, onDone, onCancel }: { debt: Debt; onDone: () => 
           <FileUp /> {t('debts.schedule.chooseFile')}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>{t('common.cancel')}</Button>
-        <Button type="submit" disabled={!text.trim() || upload.isPending}>{t('debts.schedule.import')}</Button>
+        <Button type="submit" disabled={!text.trim() || preview.isPending}>{t('debts.schedule.next')}</Button>
       </DialogFooter>
     </form>
   )
@@ -95,6 +112,7 @@ function ScheduleView({ debt, onReplace, onClose }: { debt: Debt; onReplace: () 
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
   const rows = entries.data ?? []
   const upcoming = rows.filter((e) => e.due_on >= today)
+  const hasFees = upcoming.some((e) => e.fee_cents !== 0)
   return (
     <div className="min-w-0 space-y-4">
       <ErrorAlert error={entries.error ?? remove.error} />
@@ -114,6 +132,7 @@ function ScheduleView({ debt, onReplace, onClose }: { debt: Debt; onReplace: () 
               <TableHead className="text-right">{t('debts.schedule.balance')}</TableHead>
               <TableHead className="text-right">{t('debts.schedule.principal')}</TableHead>
               <TableHead className="text-right">{t('debts.schedule.interest')}</TableHead>
+              {hasFees && <TableHead className="text-right">{t('debts.schedule.fees')}</TableHead>}
               <TableHead className="text-right">{t('debts.schedule.total')}</TableHead>
             </TableRow>
           </TableHeader>
@@ -124,7 +143,10 @@ function ScheduleView({ debt, onReplace, onClose }: { debt: Debt; onReplace: () 
                 <TableCell className="text-right tabular-nums">{formatMoney(e.opening_balance_cents)}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatMoney(e.principal_cents)}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatMoney(e.interest_cents)}</TableCell>
-                <TableCell className="text-right font-medium tabular-nums">{formatMoney(e.principal_cents + e.interest_cents)}</TableCell>
+                {hasFees && <TableCell className="text-right tabular-nums">{formatMoney(e.fee_cents)}</TableCell>}
+                <TableCell className="text-right font-medium tabular-nums">
+                  {formatMoney(e.principal_cents + e.interest_cents + e.fee_cents)}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

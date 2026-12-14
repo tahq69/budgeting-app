@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.deps import CurrentUser, DbSession
 from app.i18n import tr
 from app.importers import StatementError
-from app.importers.loan_schedule import parse_schedule
+from app.importers.loan_schedule import Columns, build_rows, guess_columns, read_table
 from app.models import Debt, DebtScheduleEntry, Household, Transaction, User
 from app.schemas import (
     DebtCreate,
@@ -18,9 +18,13 @@ from app.schemas import (
     PayoffPlan,
     PayoffSettings,
     PayoffStrategyResult,
+    ScheduleColumns,
     ScheduleEntryOut,
     ScheduleImport,
     ScheduleImportResult,
+    SchedulePreview,
+    SchedulePreviewIn,
+    SchedulePreviewRow,
 )
 from app.services import payoff
 from app.services.matching import link_debt_payments
@@ -123,14 +127,36 @@ def get_schedule(debt_id: int, user: CurrentUser, db: DbSession) -> list[DebtSch
     return list(_get(db, user, debt_id).schedule)
 
 
+@router.post("/{debt_id}/schedule/preview", response_model=SchedulePreview)
+def preview_schedule(
+    debt_id: int, body: SchedulePreviewIn, user: CurrentUser, db: DbSession
+) -> SchedulePreview:
+    """The pasted schedule split into rows and columns, with a guess of which column is what."""
+    _get(db, user, debt_id)
+    try:
+        table = read_table(body.text)
+    except StatementError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+    guess = guess_columns(table)
+    return SchedulePreview(
+        width=max(len(r.cells) for r in table),
+        rows=[SchedulePreviewRow(line=r.line, due_on=r.due_on, cells=r.cells) for r in table],
+        guess=ScheduleColumns(**asdict(guess)),
+    )
+
+
 @router.post("/{debt_id}/schedule", response_model=ScheduleImportResult)
 def import_schedule(
     debt_id: int, body: ScheduleImport, user: CurrentUser, db: DbSession
 ) -> ScheduleImportResult:
-    """Replace the debt's schedule with a pasted one and take balance, rate and payment from it."""
+    """Replace the debt's schedule with a pasted one and take balance, rate and payment from it.
+
+    `columns` says which column holds what (as chosen in the preview); without it the guess."""
     debt = _get(db, user, debt_id)
     try:
-        rows = parse_schedule(body.text)
+        table = read_table(body.text)
+        columns = Columns(**body.columns.model_dump()) if body.columns else guess_columns(table)
+        rows = build_rows(table, columns)
     except StatementError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
     payoff.apply_schedule(db, debt, rows, date.today())

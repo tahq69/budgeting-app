@@ -240,6 +240,8 @@ class DebtScheduleEntry(Base):
     opening_balance_cents: Mapped[int] = mapped_column(Integer)  # before this instalment
     principal_cents: Mapped[int] = mapped_column(Integer)
     interest_cents: Mapped[int] = mapped_column(Integer)
+    # other charges in the instalment (leasing contract fee, VAT, insurance)
+    fee_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class CategoryRule(Base):

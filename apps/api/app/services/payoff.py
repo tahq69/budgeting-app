@@ -229,6 +229,7 @@ def apply_schedule(db: Session, debt: Debt, rows: list, today: date) -> None:
                 opening_balance_cents=r.opening_balance_cents,
                 principal_cents=r.principal_cents,
                 interest_cents=r.interest_cents,
+                fee_cents=r.fee_cents,
             )
         )
     first = rows[0]

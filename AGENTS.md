@@ -96,8 +96,16 @@ Always run `pnpm check` before you consider a change done.
   Each strategy also returns monthly `payments` and `interest`; the UI sums them per year to
   compare the chosen plan with minimum-only (the bank schedule) in a chart and table.
 - **Repayment schedules** (`debt_schedule`, `importers/loan_schedule.py`, `POST/GET/DELETE
-  /api/debts/{id}/schedule` with `{text}`, `components/DebtScheduleDialog.tsx`): the lender's plan
-  pasted from the bank (date, opening balance, principal, interest, total; tab/`;`/2+ spaces).
+  /api/debts/{id}/schedule` with `{text, columns?}`, `POST /api/debts/{id}/schedule/preview`,
+  `components/DebtScheduleDialog.tsx` + `ScheduleColumnsStep.tsx`): the lender's plan (loan or
+  leasing) pasted or read from a .txt file. Rows are lines with a date; cells after it are split
+  by tab/`;`, else 2+ spaces, else by amounts (two decimals, thousands may be a space, so PDF
+  copies with single spaces work). The preview returns the cells and `guess_columns`; the user
+  picks each column's role (balance, principal, interest, fee — any number, e.g. contract fee and
+  VAT — total, ignore) and the import sends `columns` (omitted = the guess). Principal may come
+  from total − interest − fees, the balance from the remaining principal; rows that pay nothing
+  are dropped. Fees are stored in `debt_schedule.fee_cents`: they count in the forecast and the
+  Recurring page's instalment, not in the payoff simulation or `minimum_payment_cents`.
   Import replaces the schedule and sets the debt's balance (first row, as of the day before),
   payment day, rate (first year's interest / balance) and payment (next instalment). The payoff
   simulation then uses each month's scheduled principal + interest scaled by actual/scheduled

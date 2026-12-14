@@ -61,6 +61,23 @@ export interface ScheduleEntry {
   opening_balance_cents: number
   principal_cents: number
   interest_cents: number
+  /** other charges in the instalment: leasing contract fee, VAT, insurance */
+  fee_cents: number
+}
+
+/** Which cell (0-based, after the date) holds what; null = not in the schedule. */
+export interface ScheduleColumns {
+  balance: number | null
+  principal: number | null
+  interest: number | null
+  total: number | null
+  fees: number[]
+}
+
+export interface SchedulePreview {
+  width: number
+  rows: { line: number; due_on: string; cells: string[] }[]
+  guess: ScheduleColumns
 }
 
 export interface ScheduleImportResult {
