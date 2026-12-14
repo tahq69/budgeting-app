@@ -54,6 +54,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "en": "No schedule rows found (date, balance, principal, interest).",
     },
+    "schedule_needs_principal": {
+        "ru": "Укажите столбец с основным долгом или с полной суммой платежа.",
+        "en": "Choose the column with the principal or with the whole payment.",
+    },
     "schedule_bad_line": {
         "ru": "Строка {line}: не удалось прочитать дату и суммы графика.",
         "en": "Line {line}: could not read the schedule date and amounts.",

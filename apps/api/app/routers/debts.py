@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.deps import CurrentUser, DbSession
 from app.i18n import tr
 from app.importers import StatementError
-from app.importers.loan_schedule import parse_schedule
+from app.importers.loan_schedule import Columns, build_rows, guess_columns, read_table
 from app.models import Debt, DebtScheduleEntry, Household, Transaction, User
 from app.schemas import (
     DebtCreate,
@@ -18,9 +18,13 @@ from app.schemas import (
     PayoffPlan,
     PayoffSettings,
     PayoffStrategyResult,
+    ScheduleColumns,
     ScheduleEntryOut,
     ScheduleImport,
     ScheduleImportResult,
+    SchedulePreview,
+    SchedulePreviewIn,
+    SchedulePreviewRow,
 )
 from app.services import payoff
 from app.services.matching import link_debt_payments
@@ -51,14 +55,15 @@ def list_debts(user: CurrentUser, db: DbSession) -> list[DebtOut]:
     return [_out(db, d) for d in debts]
 
 
-def _plan(db: Session, household: Household, extra_cents: int, today: date) -> PayoffPlan:
+def _plan(
+    db: Session, household: Household, extra_cents: int, extra_debt_id: int | None, today: date
+) -> PayoffPlan:
     debts = payoff.plan_debts(db, household.id)
-    results = [
-        payoff.simulate(debts, s, extra_cents if s != "minimum" else 0, today)
-        for s in payoff.STRATEGIES
-    ]
+    target = payoff.default_extra_debt(debts, extra_debt_id)
+    results = [payoff.simulate(debts, s, extra_cents, today, target) for s in payoff.STRATEGIES]
     return PayoffPlan(
         extra_cents=extra_cents,
+        extra_debt_id=target,
         strategy=household.payoff_strategy,
         start_month=payoff.month_after(today),
         monthly_payment_cents=sum(d.minimum_payment_cents for d in debts) + extra_cents,
@@ -72,20 +77,25 @@ def get_plan(
     user: CurrentUser,
     db: DbSession,
     extra_cents: int | None = Query(None, ge=0, le=100_000_000),
+    extra_debt_id: int | None = Query(None),
 ) -> PayoffPlan:
-    """The saved plan; `extra_cents` previews another extra amount without saving it."""
+    """The saved plan; `extra_cents` / `extra_debt_id` preview other values without saving."""
     household = db.get(Household, user.household_id)
     extra = household.payoff_extra_cents if extra_cents is None else extra_cents
-    return _plan(db, household, extra, date.today())
+    target = household.payoff_extra_debt_id if extra_debt_id is None else extra_debt_id
+    return _plan(db, household, extra, target, date.today())
 
 
 @router.put("/plan", response_model=PayoffPlan)
 def save_plan(body: PayoffSettings, user: CurrentUser, db: DbSession) -> PayoffPlan:
     household = db.get(Household, user.household_id)
+    if body.extra_debt_id is not None:
+        _get(db, user, body.extra_debt_id)  # 404 for another household's debt
     household.payoff_extra_cents = body.extra_cents
     household.payoff_strategy = body.strategy
+    household.payoff_extra_debt_id = body.extra_debt_id
     db.commit()
-    return _plan(db, household, body.extra_cents, date.today())
+    return _plan(db, household, body.extra_cents, body.extra_debt_id, date.today())
 
 
 @router.post("", response_model=DebtOut, status_code=status.HTTP_201_CREATED)
@@ -123,14 +133,36 @@ def get_schedule(debt_id: int, user: CurrentUser, db: DbSession) -> list[DebtSch
     return list(_get(db, user, debt_id).schedule)
 
 
+@router.post("/{debt_id}/schedule/preview", response_model=SchedulePreview)
+def preview_schedule(
+    debt_id: int, body: SchedulePreviewIn, user: CurrentUser, db: DbSession
+) -> SchedulePreview:
+    """The pasted schedule split into rows and columns, with a guess of which column is what."""
+    _get(db, user, debt_id)
+    try:
+        table = read_table(body.text)
+    except StatementError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+    guess = guess_columns(table)
+    return SchedulePreview(
+        width=max(len(r.cells) for r in table),
+        rows=[SchedulePreviewRow(line=r.line, due_on=r.due_on, cells=r.cells) for r in table],
+        guess=ScheduleColumns(**asdict(guess)),
+    )
+
+
 @router.post("/{debt_id}/schedule", response_model=ScheduleImportResult)
 def import_schedule(
     debt_id: int, body: ScheduleImport, user: CurrentUser, db: DbSession
 ) -> ScheduleImportResult:
-    """Replace the debt's schedule with a pasted one and take balance, rate and payment from it."""
+    """Replace the debt's schedule with a pasted one and take balance, rate and payment from it.
+
+    `columns` says which column holds what (as chosen in the preview); without it the guess."""
     debt = _get(db, user, debt_id)
     try:
-        rows = parse_schedule(body.text)
+        table = read_table(body.text)
+        columns = Columns(**body.columns.model_dump()) if body.columns else guess_columns(table)
+        rows = build_rows(table, columns)
     except StatementError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
     payoff.apply_schedule(db, debt, rows, date.today())

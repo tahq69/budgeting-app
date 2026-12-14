@@ -37,6 +37,26 @@ def test_snowball_and_avalanche_pick_different_targets():
     assert sum(avalanche.interest) == avalanche.total_interest_cents
 
 
+def test_minimum_puts_the_extra_on_the_chosen_debt_without_roll_over():
+    debts = [
+        PlanDebt(1, "Small, cheap", 100000, 5, 1000),
+        PlanDebt(2, "Big, expensive", 200000, 20, 6000),
+    ]
+    baseline = simulate(debts, "baseline", 10000, START)  # the extra is ignored
+    assert baseline.balances == simulate(debts, "minimum", 0, START).balances
+    on_small = simulate(debts, "minimum", 10000, START, first_debt_id=1)
+    on_big = simulate(debts, "minimum", 10000, START)  # default: the highest rate
+    assert _by(on_small, 1).payoff_month < _by(baseline, 1).payoff_month
+    assert _by(on_big, 2).payoff_month < _by(baseline, 2).payoff_month
+    assert on_big.total_interest_cents < baseline.total_interest_cents
+    # no roll-over: after the first debt is gone only its minimum is no longer paid
+    avalanche = simulate(debts, "avalanche", 10000, START)
+    assert avalanche.months < on_big.months < baseline.months
+    first_done = _by(on_big, 2).payoff_month
+    month = (int(first_done[:4]) - 2027) * 12 + int(first_done[5:]) - 1  # index of that month
+    assert on_big.payments[month + 1] == 1000 + 10000  # small debt's minimum + the extra
+
+
 def test_minimum_below_interest_never_ends():
     r = simulate([PlanDebt(1, "A", 100000, 24, 1000)], "minimum", 0, START)
     assert r.months is None and r.debt_free_month is None
@@ -67,11 +87,15 @@ def test_plan_uses_linked_principal_and_saves_settings(authed):
     plan = authed.get("/api/debts/plan").json()
     assert plan["extra_cents"] == 0 and plan["strategy"] == "avalanche"
     assert plan["debts"][0]["balance_cents"] == 950000
-    assert [s["strategy"] for s in plan["strategies"]] == ["minimum", "snowball", "avalanche"]
+    names = [s["strategy"] for s in plan["strategies"]]
+    assert names == ["baseline", "minimum", "snowball", "avalanche"]
+    assert plan["extra_debt_id"] == debt["id"]  # the only (so the highest-rate) debt
     base = plan["strategies"][0]["months"]
 
     preview = authed.get("/api/debts/plan?extra_cents=20000").json()
-    assert preview["strategies"][2]["months"] < base
+    assert preview["strategies"][3]["months"] < base  # avalanche
+    assert preview["strategies"][1]["months"] < base  # minimum + extra on the one debt
+    assert preview["strategies"][0]["months"] == base  # baseline ignores the extra
     assert authed.get("/api/debts/plan").json()["extra_cents"] == 0  # not saved
 
     saved = authed.put("/api/debts/plan", json={"extra_cents": 20000, "strategy": "snowball"})
@@ -79,6 +103,17 @@ def test_plan_uses_linked_principal_and_saves_settings(authed):
     plan = authed.get("/api/debts/plan").json()
     assert plan["extra_cents"] == 20000 and plan["strategy"] == "snowball"
     assert plan["monthly_payment_cents"] == 100000
+
+    # "minimum" (minimums + extra on one debt) can be chosen; "baseline" is only for comparing.
+    saved = authed.put("/api/debts/plan", json={"extra_cents": 20000, "strategy": "minimum"})
+    assert saved.status_code == 200
+    plan = authed.get("/api/debts/plan").json()
+    assert plan["strategy"] == "minimum" and plan["extra_cents"] == 20000
+    assert authed.put("/api/debts/plan", json={"strategy": "fastest"}).status_code == 422
+    assert authed.put("/api/debts/plan", json={"strategy": "baseline"}).status_code == 422
+    assert authed.put("/api/debts/plan", json={"extra_debt_id": 9999}).status_code == 404
+    saved = authed.put("/api/debts/plan", json={"strategy": "minimum", "extra_debt_id": debt["id"]})
+    assert saved.json()["extra_debt_id"] == debt["id"]
 
     authed.patch(f"/api/debts/{debt['id']}", json={"is_closed": True})
     assert authed.get("/api/debts/plan").json()["debts"] == []
@@ -127,9 +162,9 @@ def test_imported_schedule_drives_debt_and_plan(authed):
     assert float(d["annual_rate_pct"]) > 0
 
     plan = authed.get("/api/debts/plan").json()
-    minimum = plan["strategies"][0]
-    assert minimum["months"] == 4 and minimum["total_interest_cents"] == 3300  # = the bank's
-    faster = authed.get("/api/debts/plan?extra_cents=100000").json()["strategies"][2]
+    baseline = plan["strategies"][0]
+    assert baseline["months"] == 4 and baseline["total_interest_cents"] == 3300  # = the bank's
+    faster = authed.get("/api/debts/plan?extra_cents=100000").json()["strategies"][3]
     assert faster["months"] == 2 and faster["total_interest_cents"] < 3300
 
     assert len(authed.get(f"/api/debts/{debt['id']}/schedule").json()) == 4

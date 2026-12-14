@@ -83,7 +83,7 @@ def recurring(user: CurrentUser, db: DbSession, month: str | None = None) -> Rec
                 )
             )
             if entry:
-                amount = entry.principal_cents + entry.interest_cents
+                amount = entry.principal_cents + entry.interest_cents + entry.fee_cents
                 expected = max(s.paid_cents, amount)
                 remaining = amount if remaining else 0
         o = overrides.get(r.key)

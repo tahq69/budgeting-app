@@ -126,11 +126,13 @@
       "extraHint": "On top of all minimum payments",
       "strategy": "Strategy",
       "strategies": {
-        "minimum": "Minimum payments only",
+        "baseline": "Minimum payments only",
+        "minimum": "Minimums + extra on one debt",
         "snowball": "Snowball",
         "avalanche": "Avalanche"
       },
       "hints": {
+        "minimum": "Every debt gets its minimum and the extra goes to the debt you choose (then to the next one). A paid-off debt's payment is not passed on.",
         "snowball": "Smallest debt first: quicker wins.",
         "avalanche": "Highest interest rate first: the least interest overall."
       },
@@ -155,14 +157,22 @@
       "paidYear": "Payments",
       "minInterest": "Interest with minimum payments",
       "interestSaved": "Interest saved",
-      "yearsHint": "How much goes to principal and to interest each year, and how much interest the chosen plan saves compared with minimum payments only (for a debt with a bank schedule that is the bank's schedule)."
+      "yearsHint": "How much goes to principal and to interest each year, and how much interest the chosen plan saves compared with minimum payments only (for a debt with a bank schedule that is the bank's schedule).",
+      "yearsMinHint": "How much goes to principal and to interest each year with minimum payments only (for a debt with a bank schedule that is the bank's schedule). Add an extra amount to compare.",
+      "target": "Extra goes to",
+      "targetHint": "Once this debt is paid off, the extra goes to the debt with the highest rate.",
+      "years_one": "{{count}} yr",
+      "years_other": "{{count}} yr",
+      "monthsShort_one": "{{count}} mo",
+      "monthsShort_other": "{{count}} mo",
+      "earlier": "{{time}} earlier"
     },
     "estimatedHint": "On {{date}}: {{amount}}, {{paid}} paid since",
     "schedule": {
       "title": "Repayment schedule: {{name}}",
       "description": "Paste the repayment schedule from your internet bank. The balance, rate and monthly payment are taken from it, and the payoff plan follows it.",
       "paste": "Schedule from the bank",
-      "pasteHint": "Copy the whole schedule table (date, opening balance, principal, interest, total) or choose a saved .txt file.",
+      "pasteHint": "Copy the whole schedule table (the header may come along) or choose a saved .txt file. On the next step you say which column holds what.",
       "chooseFile": "Choose file",
       "import": "Import schedule",
       "imported_one": "Imported {{count}} payment: balance {{balance}}, last payment {{end}}",
@@ -180,7 +190,30 @@
       "button": "Repayment schedule",
       "until": "Bank schedule, last payment {{end}}",
       "chartTitle": "Payments by year",
-      "chartHint": "Principal and interest for each year of the bank schedule. Hover a bar for the amounts and the interest share."
+      "chartHint": "Principal and interest for each year of the bank schedule. Hover a bar for the amounts and the interest share.",
+      "next": "Next",
+      "back": "Back",
+      "columnsHint": "Above each column, choose what it holds. The app filled in its guess: check it. Rows without a payment (such as the contract date) are skipped.",
+      "columnLabel": "Column {{number}}",
+      "roles": {
+        "ignore": "Ignore",
+        "balance": "Balance before payment",
+        "principal": "Principal",
+        "interest": "Interest",
+        "fee": "Fee / VAT",
+        "total": "Total payment"
+      },
+      "fees": "Fees and VAT",
+      "rowSkipped": "No payment in this row: it is skipped",
+      "rowMismatch": "The columns do not add up to the total payment",
+      "needsPrincipal": "Choose the Principal or the Total payment column.",
+      "mismatches_one": "In {{count}} row principal, interest and fees do not add up to the total payment: check the columns.",
+      "mismatches_other": "In {{count}} rows principal, interest and fees do not add up to the total payment: check the columns.",
+      "unreadable_one": "{{count}} row has something other than an amount in a chosen column.",
+      "unreadable_other": "{{count}} rows have something other than an amount in a chosen column.",
+      "rowsToImport": "Payments",
+      "rowsPeriod_one": "{{count}}: {{from}} – {{to}}",
+      "rowsPeriod_other": "{{count}}: {{from}} – {{to}}"
     }
   },
   "settings": {
@@ -428,5 +461,33 @@
     "uploadTitle": "Restore from a file",
     "uploadHint": "A budget.db file from another computer (e.g. from its data folder) or a backup downloaded here. This is how to move the budget from a PC to the Raspberry Pi.",
     "chooseFile": "Choose file"
+  },
+  "forecast": {
+    "title": "Cash-flow forecast",
+    "untilPayday": "What the accounts will hold until payday on {{date}} ({{name}}) once all regular payments go out.",
+    "untilMonthEnd": "No regular salary found (it needs at least three incoming payments in the «Salary» category): forecast until the end of the month ({{date}}).",
+    "range": "Forecast period",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "free": "Free until payday",
+    "freeHint": "Left after regular payments; groceries and other irregular spending are not included.",
+    "now": "In the accounts now",
+    "asOf": "per statements up to {{date}}",
+    "balance": "Balance",
+    "stale": "The latest statement is from {{date}}: the forecast is more accurate with fresh statements.",
+    "importLink": "Import",
+    "late_one": "{{count}} payment was due already but is not in the statements yet; it is counted today.",
+    "late_other": "{{count}} payments were due already but are not in the statements yet; they are counted today.",
+    "lateBadge": "expected",
+    "short": "{{account}}: the balance drops to {{amount}} on {{date}}.",
+    "empty": "No regular payments or income are expected in this period.",
+    "date": "Date",
+    "what": "What",
+    "account": "Account",
+    "amount": "Amount",
+    "showAll_one": "Show all ({{count}})",
+    "showAll_other": "Show all ({{count}})",
+    "showLess": "Show less",
+    "note": "Counts current accounts, cards and cash. Transfers between them do not change the total; transfers to savings pots reduce it."
   }
 }

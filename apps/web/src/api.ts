@@ -61,6 +61,23 @@ export interface ScheduleEntry {
   opening_balance_cents: number
   principal_cents: number
   interest_cents: number
+  /** other charges in the instalment: leasing contract fee, VAT, insurance */
+  fee_cents: number
+}
+
+/** Which cell (0-based, after the date) holds what; null = not in the schedule. */
+export interface ScheduleColumns {
+  balance: number | null
+  principal: number | null
+  interest: number | null
+  total: number | null
+  fees: number[]
+}
+
+export interface SchedulePreview {
+  width: number
+  rows: { line: number; due_on: string; cells: string[] }[]
+  guess: ScheduleColumns
 }
 
 export interface ScheduleImportResult {
@@ -74,7 +91,8 @@ export interface ScheduleImportResult {
 export type PayoffStrategy = 'minimum' | 'snowball' | 'avalanche'
 
 export interface PayoffStrategyResult {
-  strategy: PayoffStrategy
+  /** baseline: minimum payments only, no extra (for a debt with a bank schedule: that schedule) */
+  strategy: 'baseline' | PayoffStrategy
   months: number | null
   debt_free_month: string | null
   total_interest_cents: number
@@ -87,7 +105,9 @@ export interface PayoffStrategyResult {
 
 export interface PayoffPlan {
   extra_cents: number
-  strategy: 'snowball' | 'avalanche'
+  /** the debt "minimum" puts the extra on (the server's default when none was chosen) */
+  extra_debt_id: number | null
+  strategy: PayoffStrategy
   start_month: string
   monthly_payment_cents: number
   debts: { id: number; name: string; balance_cents: number; annual_rate_pct: number; minimum_payment_cents: number }[]
@@ -330,6 +350,44 @@ export interface RecurringReport {
   expected_cents: number
   paid_cents: number
   remaining_cents: number
+}
+
+export interface ForecastEvent {
+  date: string
+  name: string
+  key: string
+  /** signed, from the point of view of account_id */
+  amount_cents: number
+  account_id: number
+  /** a transfer to another everyday account: the total does not change */
+  to_account_id: number | null
+  kind: 'bill' | 'loan' | 'savings' | 'transfer' | 'income'
+  source: 'recurring' | 'schedule' | 'income'
+  /** expected before today but not in the imported statements yet */
+  late: boolean
+}
+
+export interface ForecastAccount {
+  account_id: number
+  name: string
+  balance_cents: number
+  as_of: string | null
+  lowest_cents: number
+  lowest_on: string
+}
+
+export interface Forecast {
+  today: string
+  end: string
+  balance_cents: number
+  as_of: string | null
+  payday: string | null
+  payday_name: string | null
+  free_until: string
+  free_cents: number
+  accounts: ForecastAccount[]
+  events: ForecastEvent[]
+  daily: { date: string; balance_cents: number }[]
 }
 
 export interface BackupInfo {

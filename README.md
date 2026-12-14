@@ -17,6 +17,8 @@ The interface is in Russian and English (switchable), amounts are in EUR.
 - **Debt payoff plans**: snowball, avalanche or minimum payments only, an extra amount per month,
   the debt-free date and the interest saved. A bank's loan repayment schedule can be imported.
 - **Savings pots**: how much of your income goes into each savings or investment account.
+- **Cash-flow forecast**: how much is left until payday once the regular bills, loans and
+  transfers go out, and a warning before an account would go below zero.
 - **Recurring payments** detected from statements: what is already paid this month and what is
   still to come.
 - **Backups**: a daily database snapshot, plus download and restore from the settings.

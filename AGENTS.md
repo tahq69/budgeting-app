@@ -90,14 +90,26 @@ Always run `pnpm check` before you consider a change done.
   linked `loan_principal` rows booked after that date; also `DebtOut.estimated_balance_cents`).
   Interest = rate/12 of the balance; every debt gets its minimum; snowball/avalanche keep paying
   the same total (minimums + `households.payoff_extra_cents`), so freed minimums roll over to the
-  target (smallest balance / highest rate first, re-ranked monthly). "minimum" is the baseline
-  without extra or roll-over. Over 600 months = "never" (`months: null`). `?extra_cents=`
-  previews without saving; PUT saves extra + strategy (`households.payoff_strategy`).
-  Each strategy also returns monthly `payments` and `interest`; the UI sums them per year to
-  compare the chosen plan with minimum-only (the bank schedule) in a chart and table.
+  target (smallest balance / highest rate first, re-ranked monthly). "minimum" pays the minimums
+  plus the extra on one debt (`households.payoff_extra_debt_id`, default the highest rate; then
+  the next by rate) without roll-over. "baseline" (not selectable) is minimums only, no extra:
+  every comparison ("saves", "N earlier", the dashed line) is against it. Over 600 months =
+  "never" (`months: null`). `?extra_cents=` / `?extra_debt_id=` preview without saving; PUT saves
+  extra + strategy + `extra_debt_id` (`households.payoff_*`); the response's `extra_debt_id` is
+  the debt actually used.
+  Each plan also returns monthly `payments` and `interest`; the UI sums them per year to
+  compare the chosen plan with the baseline (the bank schedule) in a chart and table.
 - **Repayment schedules** (`debt_schedule`, `importers/loan_schedule.py`, `POST/GET/DELETE
-  /api/debts/{id}/schedule` with `{text}`, `components/DebtScheduleDialog.tsx`): the lender's plan
-  pasted from the bank (date, opening balance, principal, interest, total; tab/`;`/2+ spaces).
+  /api/debts/{id}/schedule` with `{text, columns?}`, `POST /api/debts/{id}/schedule/preview`,
+  `components/DebtScheduleDialog.tsx` + `ScheduleColumnsStep.tsx`): the lender's plan (loan or
+  leasing) pasted or read from a .txt file. Rows are lines with a date; cells after it are split
+  by tab/`;`, else 2+ spaces, else by amounts (two decimals, thousands may be a space, so PDF
+  copies with single spaces work). The preview returns the cells and `guess_columns`; the user
+  picks each column's role (balance, principal, interest, fee — any number, e.g. contract fee and
+  VAT — total, ignore) and the import sends `columns` (omitted = the guess). Principal may come
+  from total − interest − fees, the balance from the remaining principal; rows that pay nothing
+  are dropped. Fees are stored in `debt_schedule.fee_cents`: they count in the forecast and the
+  Recurring page's instalment, not in the payoff simulation or `minimum_payment_cents`.
   Import replaces the schedule and sets the debt's balance (first row, as of the day before),
   payment day, rate (first year's interest / balance) and payment (next instalment). The payoff
   simulation then uses each month's scheduled principal + interest scaled by actual/scheduled
@@ -111,6 +123,19 @@ Always run `pnpm check` before you consider a change done.
   month's expected dates and matches payments within the cadence tolerance → paid/due/overdue.
   A loan with a bank schedule uses that month's instalment. Overrides (rename, hide) are keyed by
   the group key in `recurring_overrides`.
+- **Cash-flow forecast** (`services/forecast.py`, `GET /api/forecast?days=` 7–120,
+  `components/ForecastCard.tsx` on the Dashboard): balances of the spendable accounts
+  (checking, card, cash; not archived) plus what is expected after each account's last imported
+  row minus the cadence tolerance: active, not hidden recurring payments stepped from their last
+  payment (a loan with a bank schedule uses its instalments), salary from
+  `recurring.detect(direction="in")` (incoming non-transfer rows in the «Зарплата» category or
+  its sub-categories, one group per account, key `in:salary:<account id>`; the payer's name is
+  ignored because banks spell employers differently from month to month),
+  and recurring transfers (to another spendable account they move money, `to_account_id`, and
+  leave the total alone). Dates already past and not covered by a payment are `late` and land
+  on today. Payday = next date of the largest income group after today; `free_cents` = balance +
+  events up to the day before payday (or the month's end without income). Irregular spending is
+  not forecast.
 - **Savings pots**: accounts of type `savings` / `investment` without statements of their own
   (pension 3rd pillar, a child's savings). A transfer rule with `target_account_id` (or a manual
   "transfer to savings" in Operations) adds a **mirror leg** there: a transaction with

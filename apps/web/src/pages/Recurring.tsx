@@ -134,7 +134,10 @@ function useOverride() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: { key: string; name?: string | null; hidden?: boolean }) => api.put('/recurring/override', body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['recurring'] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['recurring'] })
+      void qc.invalidateQueries({ queryKey: ['forecast'] })
+    },
   })
 }
 
